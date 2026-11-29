@@ -1,15 +1,30 @@
-FROM node:18-alpine
+# Stage 1: Build TypeScript
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
 COPY package*.json ./
+RUN npm ci
 
-RUN npm install --production
+COPY tsconfig.json ./
+COPY src ./src
 
-COPY . .
+RUN npm run build
+
+# Stage 2: Production Runtime
+FROM node:24-alpine AS production
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+COPY --from=builder /app/dist ./dist
 
 RUN mkdir -p logs
 
 EXPOSE 5000
 
-CMD [ "node", "src/server.js" ]
+CMD [ "node", "dist/server.js" ]

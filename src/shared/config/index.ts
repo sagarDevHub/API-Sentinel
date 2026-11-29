@@ -4,7 +4,45 @@ dotenv.config();
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-const config = {
+export interface AppConfig {
+  node_env: string;
+  port: number;
+  mongo: {
+    uri: string;
+    dbName: string;
+  };
+  postgres: {
+    connectionString: string;
+    ssl: boolean;
+    host: string;
+    port: number;
+    database: string;
+    user: string;
+    password: string;
+  };
+  rabbitmq: {
+    url: string;
+    queue: string;
+    publisherConfirms: boolean;
+    retryAttempts: number;
+    retryDelay: number;
+  };
+  jwt: {
+    secret: string;
+    expiresIn: string;
+  };
+  rateLimit: {
+    windowMs: number;
+    maxRequests: number;
+  };
+  redis: {
+    url: string;
+    prefix: string;
+    defaultTtlSeconds: number;
+  };
+}
+
+const config: AppConfig = {
   // Server
   node_env: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '5000', 10),
@@ -15,12 +53,10 @@ const config = {
     dbName: process.env.MONGO_DB_NAME || 'api_monitoring',
   },
 
-  // postgreSQL
+  // PostgreSQL
   postgres: {
     connectionString: process.env.DATABASE_URL || '',
-    ssl:
-      process.env.PG_SSL === 'true' ||
-      (process.env.NODE_ENV === 'production' && Boolean(process.env.DATABASE_URL)),
+    ssl: process.env.PG_SSL === 'true' || (isProduction && Boolean(process.env.DATABASE_URL)),
     host: process.env.PG_HOST || 'localhost',
     port: parseInt(process.env.PG_PORT || '5432', 10),
     database: process.env.PG_DATABASE || 'api_monitoring',
@@ -32,8 +68,8 @@ const config = {
   rabbitmq: {
     url: process.env.RABBITMQ_URL || 'amqp://localhost:5672',
     queue: process.env.RABBITMQ_QUEUE || 'api_hits',
-    publisherConfirms: process.env.RABBITMQ_PUBLISHER_CONFIRMS === 'true' || false,
-    retryAttemps: parseInt(process.env.RABBITMQ_RETRY_ATTEMPTS || '3', 10),
+    publisherConfirms: process.env.RABBITMQ_PUBLISHER_CONFIRMS === 'true',
+    retryAttempts: parseInt(process.env.RABBITMQ_RETRY_ATTEMPTS || '3', 10),
     retryDelay: parseInt(process.env.RABBITMQ_RETRY_DELAY || '1000', 10),
   },
 

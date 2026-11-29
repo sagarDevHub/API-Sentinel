@@ -1,7 +1,7 @@
-import winston from 'winston';
+import winston, { type Logger } from 'winston';
 import config from './index.js';
 
-const logger = winston.createLogger({
+const logger: Logger = winston.createLogger({
   level: config.node_env === 'production' ? 'info' : 'debug',
   format: winston.format.combine(
     winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
