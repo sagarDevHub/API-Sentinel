@@ -1,135 +1,38 @@
-// import amqp from 'amqplib';
-// import config from './index';
-// import logger from './logger';
-
-// class RabbitMQConnection {
-//   constructor() {
-//     this.connection = null;
-//     this.channel = null;
-//     this.isConnecting = false;
-//   }
-
-//   async connect() {
-//     if (this.channel) {
-//       return this.channel;
-//     }
-
-//     if (this.isConnecting) {
-//       await new Promise(res => {
-//         const checkInterval = setInterval(() => {
-//           if (!this.isConnecting) {
-//             clearInterval(checkInterval);
-//             res();
-//           }
-//         }, 100);
-//       });
-//       return this.channel;
-//     }
-//     try {
-//       this.isConnecting = true;
-
-//       logger.info('Connecting to RabbitMQ: ', config.rabbitmq.url);
-//       this.connection = await amqp.connect(config.rabbitmq.url);
-//       this.channel = await this.connection.createChannel();
-
-//       const dlqName = `${config.rabbitmq.queue}.dlq`;
-//       await this.channel.assertQueue(dlqName, {
-//         durable: true,
-//       });
-
-//       await this.channel.assertQueue(config.rabbitmq.queue, {
-//         durable: true,
-//         arguments: {
-//           'x-dead-letter-exchange': '',
-//           'x-dead-letter-routing-key': dlqName,
-//         },
-//       });
-
-//       logger.info('RabbitMQ connected, Queue: ', config.rabbitmq.queue);
-
-//       this.connection.on('close', () => {
-//         logger.warn('RabbitMQ connection closed');
-//         this.connection = null;
-//         this.channel = null;
-//       });
-
-//       this.connection.on('error', err => {
-//         logger.error('RabbitMQ connection error: ', err);
-//         this.connection = null;
-//         this.channel = null;
-//       });
-
-//       this.isConnecting = false;
-//       return this.channel;
-//     } catch (error) {
-//       this.isConnecting = false;
-//       logger.error('Failed to connect to RabbitMQ: ', error);
-//       throw error;
-//     }
-//   }
-
-//   getChannel() {
-//     return this.channel;
-//   }
-
-//   getStatus() {
-//     if (!this.connection || !this.channel) return 'disconnected';
-//     if (this.connection.closing) return 'closing';
-//     return 'connected';
-//   }
-
-//   async close() {
-//     try {
-//       if (this.channel) {
-//         await this.channel.close();
-//         this.channel = null;
-//       }
-//       if (this.connection) {
-//         await this.connection.close();
-//         this.connection = null;
-//       }
-
-//       logger.info('RabbitMQ connection closed');
-//     } catch (error) {
-//       logger.error('Error in closing RabbitMQ connection: ', error);
-//     }
-//   }
-// }
-
-// export default new RabbitMQConnection();
-
 import { EventEmitter } from 'events';
-import amqp from 'amqplib';
+import amqp, { type Channel, type ChannelModel } from 'amqplib';
 import config from './index.js';
 import logger from './logger.js';
 
+export type RabbitMQStatus = 'closing' | 'connecting' | 'disconnected' | 'connected';
+
 class RabbitMQConnection extends EventEmitter {
+  private connection: ChannelModel | null = null;
+  private channel: Channel | null = null;
+  private isConnecting = false;
+  private isClosing = false;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private reconnectDelayMs = 1000;
+
   constructor() {
     super();
-    this.connection = null;
-    this.channel = null;
-    this.isConnecting = false;
-    this.isClosing = false;
-    this.reconnectTimer = null;
-    this.reconnectDelayMs = 1000;
   }
 
-  async connect() {
+  async connect(): Promise<Channel> {
     if (this.channel && !this.isClosing) {
       return this.channel;
     }
 
     if (this.isConnecting) {
-      return new Promise((resolve, reject) => {
-        const onReady = ch => {
+      return new Promise<Channel>((resolve, reject) => {
+        const onReady = (ch: Channel): void => {
           cleanup();
           resolve(ch);
         };
-        const onFail = err => {
+        const onFail = (err: unknown): void => {
           cleanup();
           reject(err);
         };
-        const cleanup = () => {
+        const cleanup = (): void => {
           this.off('ready', onReady);
           this.off('error', onFail);
         };
@@ -143,8 +46,8 @@ class RabbitMQConnection extends EventEmitter {
 
     try {
       logger.info(`Connecting to RabbitMQ (queue: ${config.rabbitmq.queue})`);
-      const conn = await amqp.connect(config.rabbitmq.url);
-      const ch = await conn.createChannel();
+      const conn: ChannelModel = await amqp.connect(config.rabbitmq.url);
+      const ch: Channel = await conn.createChannel();
 
       const dlqName = `${config.rabbitmq.queue}.dlq`;
       await ch.assertQueue(dlqName, { durable: true });
@@ -156,7 +59,7 @@ class RabbitMQConnection extends EventEmitter {
         },
       });
 
-      conn.on('error', err => {
+      conn.on('error', (err: Error) => {
         logger.error('RabbitMQ connection error:', err);
         this._resetState();
         this._scheduleReconnect();
@@ -170,7 +73,7 @@ class RabbitMQConnection extends EventEmitter {
         }
       });
 
-      ch.on('error', err => {
+      ch.on('error', (err: Error) => {
         logger.error('RabbitMQ channel error:', err);
         this.channel = null;
       });
@@ -199,13 +102,13 @@ class RabbitMQConnection extends EventEmitter {
     }
   }
 
-  _resetState() {
+  private _resetState(): void {
     this.connection = null;
     this.channel = null;
     this.isConnecting = false;
   }
 
-  _scheduleReconnect() {
+  private _scheduleReconnect(): void {
     if (this.isClosing || this.reconnectTimer) {
       return;
     }
@@ -223,18 +126,18 @@ class RabbitMQConnection extends EventEmitter {
     }, delay);
   }
 
-  getChannel() {
+  getChannel(): Channel | null {
     return this.channel;
   }
 
-  getStatus() {
+  getStatus(): RabbitMQStatus {
     if (this.isClosing) return 'closing';
     if (this.isConnecting) return 'connecting';
     if (!this.connection || !this.channel) return 'disconnected';
     return 'connected';
   }
 
-  async close() {
+  async close(): Promise<void> {
     this.isClosing = true;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);

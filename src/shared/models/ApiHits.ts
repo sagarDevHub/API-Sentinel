@@ -1,6 +1,25 @@
-import mongoose from 'mongoose';
+import mongoose, { type HydratedDocument, type Model, type Types } from 'mongoose';
 
-const apiHitSchema = new mongoose.Schema(
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'HEAD';
+
+export interface IApiHit {
+  eventId: string;
+  timestamp: Date;
+  serviceName: string;
+  endpoint: string;
+  method: HttpMethod;
+  statusCode: number;
+  latencyMs: number;
+  clientId: Types.ObjectId;
+  apiKeyId: Types.ObjectId;
+  ip: string;
+  userAgent: string;
+  createdAt?: Date;
+}
+
+export type ApiHitDocument = HydratedDocument<IApiHit>;
+
+const apiHitSchema = new mongoose.Schema<IApiHit>(
   {
     eventId: {
       type: String,
@@ -77,6 +96,6 @@ apiHitSchema.index({ clientId: 1, timestamp: -1, statusCode: 1 });
 apiHitSchema.index({ apiKeyId: 1, timestamp: -1 });
 apiHitSchema.index({ timestamp: 1 }, { expireAfterSeconds: 2592000 }); // 30 days
 
-const ApiHit = mongoose.model('ApiHit', apiHitSchema);
+const ApiHit: Model<IApiHit> = mongoose.model<IApiHit>('ApiHit', apiHitSchema);
 
 export default ApiHit;

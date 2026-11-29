@@ -1,6 +1,27 @@
-import mongoose from 'mongoose';
+import mongoose, { type HydratedDocument, type Model, type Types } from 'mongoose';
 
-const clientSchema = new mongoose.Schema(
+export interface IClientSettings {
+  dataRetentionDays: number;
+  alertsEnabled: boolean;
+  timeZone: string;
+}
+
+export interface IClient {
+  name: string;
+  slug: string;
+  email: string;
+  description: string;
+  website: string;
+  createdBy: Types.ObjectId;
+  isActive: boolean;
+  settings: IClientSettings;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type ClientDocument = HydratedDocument<IClient>;
+
+const clientSchema = new mongoose.Schema<IClient>(
   {
     name: {
       type: String,
@@ -38,7 +59,7 @@ const clientSchema = new mongoose.Schema(
       trim: true,
       default: '',
       validate: {
-        validator(value) {
+        validator(value: string): boolean {
           if (!value) return true;
           try {
             const parsed = new URL(value);
@@ -86,6 +107,6 @@ const clientSchema = new mongoose.Schema(
 clientSchema.index({ isActive: 1, createdAt: -1 });
 clientSchema.index({ createdBy: 1 });
 
-const Client = mongoose.model('Client', clientSchema);
+const Client: Model<IClient> = mongoose.model<IClient>('Client', clientSchema);
 
 export default Client;

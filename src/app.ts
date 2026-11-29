@@ -1,0 +1,70 @@
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import logger from './shared/config/logger.js';
+import errorHandler from './shared/middlewares/ErrorHandler.js';
+import ResponseFormatter from './shared/utils/ResponseFormatter.js';
+
+const app: Express = express();
+
+// Security & body-parsing middlewares
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Request logger
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  logger.info(`${req.method} ${req.path}`, {
+    ip: req.ip,
+    userAgent: req.headers['user-agent'],
+  });
+  next();
+});
+
+// Health check endpoint
+app.get('/health', (_req: Request, res: Response) => {
+  res.status(200).json(
+    ResponseFormatter.success(
+      {
+        status: 'Healthy',
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime(),
+      },
+      'Service is healthy'
+    )
+  );
+});
+
+// Root service info
+app.get('/', (_req: Request, res: Response) => {
+  res.status(200).json(
+    ResponseFormatter.success(
+      {
+        service: 'API Hit Monitoring System',
+        version: '1.0.0',
+        endpoints: {
+          health: '/health',
+          auth: '/api/auth',
+          ingest: '/api/hit',
+          analytics: '/api/analytics',
+        },
+      },
+      'API Hit Monitoring Service'
+    )
+  );
+});
+
+// Future domain routes will mount here:
+// app.use('/api/auth', authRoutes);
+// app.use('/api/hit', ingestRoutes);
+
+// 404 handler
+app.use((_req: Request, res: Response) => {
+  res.status(404).json(ResponseFormatter.error('Endpoint not found :(', 404));
+});
+
+// Global error handler
+app.use(errorHandler);
+
+export default app;

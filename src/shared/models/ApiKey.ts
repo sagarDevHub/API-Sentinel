@@ -1,14 +1,53 @@
-import mongoose from 'mongoose';
+import mongoose, { type HydratedDocument, type Model, type Types } from 'mongoose';
+
+export type ApiKeyEnvironment = 'production' | 'staging' | 'development' | 'testing';
+
+export interface IApiKeyPermissions {
+  canIngest: boolean;
+  canReadAnalytics: boolean;
+  allowedServices: string[];
+}
+
+export interface IApiKeySecurity {
+  allowedIPs: string[];
+  allowedOrigins: string[];
+  lastRotated: Date;
+  rotationWarningDays: number;
+}
+
+export interface IApiKeyMetadata {
+  purpose: string;
+  tags: string[];
+}
+
+export interface IApiKey {
+  keyId: string;
+  keyValue: string;
+  clientId: Types.ObjectId;
+  name: string;
+  description: string;
+  environment: ApiKeyEnvironment;
+  isActive: boolean;
+  permissions: IApiKeyPermissions;
+  security: IApiKeySecurity;
+  expiresAt: Date;
+  metadata: IApiKeyMetadata;
+  createdBy: Types.ObjectId;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type ApiKeyDocument = HydratedDocument<IApiKey>;
 
 const IPV4_CIDR_REGEX =
   /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\/(?:3[0-2]|[12]?\d))?$/;
 
-const getExpiryDays = () => {
+const getExpiryDays = (): number => {
   const parsed = parseInt(process.env.API_KEY_EXPIRY_DAYS || '365', 10);
   return Number.isNaN(parsed) || parsed <= 0 ? 365 : parsed;
 };
 
-const apiKeySchema = new mongoose.Schema(
+const apiKeySchema = new mongoose.Schema<IApiKey>(
   {
     keyId: {
       type: String,
@@ -71,7 +110,7 @@ const apiKeySchema = new mongoose.Schema(
           type: String,
           trim: true,
           validate: {
-            validator(value) {
+            validator(value: string): boolean {
               return value === '0.0.0.0/0' || IPV4_CIDR_REGEX.test(value);
             },
             message: 'Invalid IPv4 address or CIDR range format',
@@ -83,7 +122,7 @@ const apiKeySchema = new mongoose.Schema(
           type: String,
           trim: true,
           validate: {
-            validator(value) {
+            validator(value: string): boolean {
               if (value === '*') return true;
               try {
                 const parsed = new URL(value);
@@ -141,6 +180,6 @@ apiKeySchema.index({ clientId: 1, isActive: 1 });
 apiKeySchema.index({ environment: 1, clientId: 1 });
 apiKeySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-const ApiKey = mongoose.model('ApiKey', apiKeySchema);
+const ApiKey: Model<IApiKey> = mongoose.model<IApiKey>('ApiKey', apiKeySchema);
 
 export default ApiKey;

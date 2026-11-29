@@ -1,10 +1,38 @@
-import mongoose from 'mongoose';
+import mongoose, {
+  type HydratedDocument,
+  type Model,
+  type Types,
+  type ValidatorProps,
+} from 'mongoose';
 import bcrypt from 'bcryptjs';
 import SecurityUtils from '../utils/SecurityUtils.js';
 
+export type UserRole = 'super_admin' | 'client_admin' | 'client_viewer';
+
+export interface IUserPermissions {
+  canCreateApiKeys: boolean;
+  canManageUsers: boolean;
+  canViewAnalytics: boolean;
+  canExportData: boolean;
+}
+
+export interface IUser {
+  username: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  clientId?: Types.ObjectId;
+  isActive: boolean;
+  permissions: IUserPermissions;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type UserDocument = HydratedDocument<IUser>;
+
 const BCRYPT_HASH_REGEX = /^\$2[abxy]\$\d{2}\$/;
 
-const userSchema = new mongoose.Schema(
+const userSchema = new mongoose.Schema<IUser>(
   {
     username: {
       type: String,
@@ -14,7 +42,7 @@ const userSchema = new mongoose.Schema(
       minlength: 3,
       maxlength: 32,
       validate: {
-        validator(username) {
+        validator(username: string): boolean {
           return /^[a-zA-Z0-9_-]+$/.test(username);
         },
         message: 'Please enter a valid username',
@@ -27,7 +55,7 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       validate: {
-        validator(email) {
+        validator(email: string): boolean {
           return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
         },
         message: 'Please enter a valid email',
@@ -39,7 +67,7 @@ const userSchema = new mongoose.Schema(
       minlength: 6,
       select: false,
       validate: {
-        validator(password) {
+        validator(this: HydratedDocument<IUser>, password: string): boolean {
           if (!this.isModified('password') || !password) {
             return true;
           }
@@ -49,9 +77,9 @@ const userSchema = new mongoose.Schema(
           const validation = SecurityUtils.validatePassword(password);
           return validation.success;
         },
-        message(props) {
+        message(props: ValidatorProps): string {
           const val = props.value;
-          if (!val || BCRYPT_HASH_REGEX.test(val)) {
+          if (typeof val !== 'string' || !val || BCRYPT_HASH_REGEX.test(val)) {
             return 'Password validation failed';
           }
           const validation = SecurityUtils.validatePassword(val);
@@ -67,7 +95,7 @@ const userSchema = new mongoose.Schema(
     clientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Client',
-      required() {
+      required(this: HydratedDocument<IUser>): boolean {
         return this.role !== 'super_admin';
       },
     },
@@ -111,6 +139,6 @@ userSchema.pre('save', async function () {
 userSchema.index({ clientId: 1, isActive: 1 });
 userSchema.index({ role: 1 });
 
-const User = mongoose.model('User', userSchema);
+const User: Model<IUser> = mongoose.model<IUser>('User', userSchema);
 
 export default User;
