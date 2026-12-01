@@ -40,6 +40,11 @@ export interface AppConfig {
     prefix: string;
     defaultTtlSeconds: number;
   };
+  cookie: {
+    httpOnly: boolean;
+    secure: boolean;
+    expiresIn: number;
+  };
 }
 
 const config: AppConfig = {
@@ -90,6 +95,13 @@ const config: AppConfig = {
     url: process.env.REDIS_URL || 'redis://localhost:6379',
     prefix: process.env.REDIS_PREFIX || 'api_sentinel:',
     defaultTtlSeconds: parseInt(process.env.REDIS_TTL_SECONDS || '3600', 10),
+  },
+
+  // Cookie
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    expiresIn: 24 * 60 * 60 * 1000,
   },
 };
 
