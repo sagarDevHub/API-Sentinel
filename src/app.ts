@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import logger from './shared/config/logger.js';
 import errorHandler from './shared/middlewares/ErrorHandler.js';
 import ResponseFormatter from './shared/utils/ResponseFormatter.js';
+import authRoutes from './services/auth/routes/auth.route.js';
+import cookieParser from 'cookie-parser';
 
 const app: Express = express();
 
@@ -12,6 +14,7 @@ app.use(helmet());
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 // Request logger
 app.use((req: Request, _res: Response, next: NextFunction) => {
@@ -56,7 +59,7 @@ app.get('/', (_req: Request, res: Response) => {
 });
 
 // Future domain routes will mount here:
-// app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRoutes);
 // app.use('/api/hit', ingestRoutes);
 
 // 404 handler
