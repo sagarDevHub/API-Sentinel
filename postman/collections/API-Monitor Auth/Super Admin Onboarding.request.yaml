@@ -1,0 +1,32 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/onboard-super-admin"
+method: POST
+body:
+  type: json
+  content: '{"username":"superadmin","email":"admin@test.com","password":"123456789Aa@"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200 OK", () => {
+        pm.response.to.have.status(200);
+      });
+
+      pm.test("Response time is under 300ms", () => {
+        pm.expect(pm.response.responseTime).to.be.below(300);
+      });
+
+      const json = pm.response.json();
+
+      pm.test("Returns user without leaking password", () => {
+        pm.expect(json.success).to.eql(true);
+        pm.expect(json.data.token).to.be.a("string");
+        pm.expect(json.data.user).to.not.have.property("password");
+      });
+
+      // Chain token to all subsequent requests automatically
+      if (json.data?.token) {
+        pm.environment.set("accessToken", json.data.token);
+        pm.environment.set("currentUserId", json.data.user._id);
+      }
+    language: text/javascript
+order: 2000

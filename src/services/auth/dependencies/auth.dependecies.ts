@@ -1,10 +1,12 @@
 import AuthController from '../controller/auth.controller.js';
+import InviteRepository from '../repository/invite.repository.js';
 import { UserRepository } from '../repository/user.repository.js';
 import AuthService from '../service/auth.service.js';
 
 export interface AuthDependencies {
   repositories: {
     userRepository: UserRepository;
+    inviteRepository: InviteRepository;
   };
   services: {
     authService: AuthService;
@@ -17,11 +19,12 @@ export interface AuthDependencies {
 class Container {
   static init(): AuthDependencies {
     const userRepository = new UserRepository();
-    const authService = new AuthService(userRepository);
+    const inviteRepository = new InviteRepository();
+    const authService = new AuthService(userRepository, inviteRepository);
     const authController = new AuthController(authService);
 
     return {
-      repositories: { userRepository },
+      repositories: { userRepository, inviteRepository },
       services: { authService },
       controller: { authController },
     };

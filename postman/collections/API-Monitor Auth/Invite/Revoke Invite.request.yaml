@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{authUrl}}/invite/{{inviteId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Invite revoked (200)\", () => {\r
+
+      \  pm.response.to.have.status(200);\r
+
+      \  pm.expect(pm.response.json().data.status).to.eql(\"revoked\");\r
+
+      });"
+    language: text/javascript
+order: 3000
