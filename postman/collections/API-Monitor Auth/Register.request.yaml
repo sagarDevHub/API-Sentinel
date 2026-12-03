@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{authUrl}}/register"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"username\": \"viewer1\",\r
+
+    \  \"email\": \"viewer1@test.com\",\r
+
+    \  \"password\": \"123456789Aa@\",\r
+
+    \  \"role\": \"client_viewer\",\r
+
+    \  \"clientId\": \"674c00000000000000000001\"\r
+
+    }"
+order: 2488

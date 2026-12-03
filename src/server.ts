@@ -5,6 +5,7 @@ import logger from './shared/config/logger.js';
 import mongodb from './shared/config/mongodb.js';
 import postgres from './shared/config/postgres.js';
 import rabbitmq from './shared/config/rabbitmq.js';
+import { connectRedis, disconnectRedis } from './shared/config/redis.js';
 
 async function initializeConnections(): Promise<void> {
   try {
@@ -13,6 +14,7 @@ async function initializeConnections(): Promise<void> {
     await mongodb.connect();
     await postgres.testConnection();
     await rabbitmq.connect();
+    await connectRedis();
 
     logger.info('All connections established successfully');
   } catch (error) {
@@ -54,6 +56,7 @@ const startServer = async (): Promise<void> => {
           await mongodb.disconnect();
           await postgres.close();
           await rabbitmq.close();
+          await disconnectRedis();
           logger.info('All connections closed, exiting process');
           process.exit(0);
         } catch (error) {

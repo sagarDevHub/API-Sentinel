@@ -1,0 +1,16 @@
+name: Local
+values:
+  - key: baseUrl
+    value: ''
+  - key: authUrl
+    value: ''
+  - key: accessToken
+    value: ''
+  - key: currentUserId
+    value: ''
+  - key: inviteId
+    value: ''
+  - key: inviteToken
+    value: ''
+  - key: token
+    value: ''

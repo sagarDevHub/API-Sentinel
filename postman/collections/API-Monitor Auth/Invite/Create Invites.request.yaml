@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{authUrl}}/invites"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"email\": \"hacker@test.com\",\r
+
+    \  \"role\": \"super_admin\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "const res = pm.response.json();\r
+
+      if (res.data?.invite?._id) {\r
+
+      \  pm.environment.set(\"inviteId\", res.data.invite._id);\r
+
+      \  pm.environment.set(\"inviteToken\", res.data.inviteToken);\r
+
+      }"
+    language: text/javascript
+order: 2000

@@ -1,14 +1,16 @@
-import config from '../../../shared/config/index.js';
-import AuthService from '../service/auth.service.js';
 import type { NextFunction, Request, Response } from 'express';
-import {
+import config from '../../../shared/config/index.js';
+import { APPLICATION_ROLES } from '../../../shared/constants/roles.js';
+import AppError from '../../../shared/utils/AppError.js';
+import ResponseFormatter from '../../../shared/utils/ResponseFormatter.js';
+import type AuthService from '../service/auth.service.js';
+import type {
+  AcceptInviteInput,
+  CreateInviteInput,
   LoginInput,
   OnboardSuperAdminInput,
   RegistrationInput,
 } from '../validation/auth.schema.js';
-import { APPLICATION_ROLES } from '../../../shared/constants/roles.js';
-import ResponseFormatter from '../../../shared/utils/ResponseFormatter.js';
-import AppError from '../../../shared/utils/AppError.js';
 
 export class AuthController {
   private readonly authService: AuthService;
@@ -41,7 +43,9 @@ export class AuthController {
       });
 
       this.setAuthCookie(res, token);
-      res.status(201).json(ResponseFormatter.success(user, 'Super admin created successfully'));
+      res
+        .status(201)
+        .json(ResponseFormatter.success({ user, token }, 'Super admin created successfully'));
     } catch (error) {
       next(error);
     }
@@ -59,7 +63,7 @@ export class AuthController {
       });
 
       this.setAuthCookie(res, token);
-      res.status(201).json(ResponseFormatter.success(user, 'User created successfully'));
+      res.status(201).json(ResponseFormatter.success({ user, token }, 'User created successfully'));
     } catch (error) {
       next(error);
     }
@@ -71,7 +75,9 @@ export class AuthController {
       const { user, token } = await this.authService.login(username, password);
 
       this.setAuthCookie(res, token);
-      res.status(200).json(ResponseFormatter.success(user, 'User logged in successfully'));
+      res
+        .status(200)
+        .json(ResponseFormatter.success({ user, token }, 'User logged in successfully'));
     } catch (error) {
       next(error);
     }
@@ -89,8 +95,69 @@ export class AuthController {
     }
   }
 
-  async logout(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createInvite(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!req.user) {
+        throw new AppError('Unauthorized', 401);
+      }
+
+      const input = req.body as CreateInviteInput;
+      const result = await this.authService.createInvite(req.user, input);
+      res.status(201).json(ResponseFormatter.success(result, 'Invite created successfully'));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async acceptInvite(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const input = req.body as AcceptInviteInput;
+      const { user, token } = await this.authService.acceptInvite(input);
+
+      this.setAuthCookie(res, token);
+      res
+        .status(201)
+        .json(ResponseFormatter.success({ user, token }, 'Account activated successfully'));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listInvites(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError('Unauthorized', 401);
+      }
+
+      const invites = await this.authService.listInvites(req.user);
+      res.status(200).json(ResponseFormatter.success(invites, 'Invites fetched successfully'));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async revokeInvite(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError('Unauthorized', 401);
+      }
+
+      const invite = await this.authService.revokeInvite(req.user, String(req.params.id));
+      res.status(200).json(ResponseFormatter.success(invite, 'Invite revoked successfully'));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      let token: string | undefined = req.cookies?.authToken;
+      if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+        token = req.headers.authorization.slice(7).trim();
+      }
+
+      await this.authService.logout(token);
+
       res.clearCookie('authToken');
       res.status(200).json(ResponseFormatter.success({}, 'Logout successful'));
     } catch (error) {

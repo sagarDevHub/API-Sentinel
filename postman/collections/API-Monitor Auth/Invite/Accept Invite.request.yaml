@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{authUrl}}/accept-invite"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"token\": \"{{inviteToken}}\",\r
+
+    \  \"username\": \"cadmin1\",\r
+
+    \  \"password\": \"123456789Aa@\"\r
+
+    }\r\n"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Account activated (201)\", () => pm.response.to.have.status(201));\r
+
+      \r
+
+      const res = pm.response.json();\r
+
+      if (res.data?.token) {\r
+
+      \  pm.environment.set(\"token\", res.data.token);\r
+
+      }"
+    language: text/javascript
+order: 4000

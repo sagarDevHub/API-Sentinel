@@ -11,7 +11,12 @@ const app: Express = express();
 
 // Security & body-parsing middlewares
 app.use(helmet());
-app.use(cors());
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -60,7 +65,6 @@ app.get('/', (_req: Request, res: Response) => {
 
 // Future domain routes will mount here:
 app.use('/api/auth', authRoutes);
-// app.use('/api/hit', ingestRoutes);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {
