@@ -53,7 +53,7 @@ export function generateOpenApiSpec() {
     servers: [
       {
         url: '/',
-        description: 'Local Development Server',
+        description: 'Current Server',
       },
     ],
   });
