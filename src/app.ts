@@ -4,8 +4,11 @@ import helmet from 'helmet';
 import logger from './shared/config/logger.js';
 import errorHandler from './shared/middlewares/ErrorHandler.js';
 import ResponseFormatter from './shared/utils/ResponseFormatter.js';
+import './services/auth/docs/auth.docs.js';
+import { generateOpenApiSpec } from './shared/docs/openapi.js';
 import authRoutes from './services/auth/routes/auth.route.js';
 import cookieParser from 'cookie-parser';
+import swaggerUi from 'swagger-ui-express';
 
 const app: Express = express();
 
@@ -62,6 +65,19 @@ app.get('/', (_req: Request, res: Response) => {
     )
   );
 });
+
+// Interactive OpenAPI / Swagger UI documentation
+const openApiSpec = generateOpenApiSpec();
+app.get('/api/docs.json', (_req: Request, res: Response) => {
+  res.status(200).json(openApiSpec);
+});
+app.use(
+  '/api/docs',
+  swaggerUi.serve,
+  swaggerUi.setup(openApiSpec, {
+    customSiteTitle: 'API-Monitor Documentation',
+  })
+);
 
 // Future domain routes will mount here:
 app.use('/api/auth', authRoutes);
