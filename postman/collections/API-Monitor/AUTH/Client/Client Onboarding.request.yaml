@@ -1,0 +1,37 @@
+$kind: http-request
+url: "{{baseUrl}}/clients"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"name\": \"Acme Payments\",\r
+
+    \  \"email\": \"ops@acmepayments.io\",\r
+
+    \  \"description\": \"Core payment gateway telemetry\",\r
+
+    \  \"website\": \"https://acmepayments.io\",\r
+
+    \  \"settings\": {\r
+
+    \    \"dataRetentionDays\": 30,\r
+
+    \    \"alertsEnabled\": true,\r
+
+    \    \"timeZone\": \"Asia/Kolkata\"\r
+
+    \  }\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "const res = pm.response.json();\r
+
+      if (res.data?._id) {\r
+
+      \  pm.environment.set(\"clientId\", res.data._id);\r
+
+      }"
+    language: text/javascript
+order: 1000

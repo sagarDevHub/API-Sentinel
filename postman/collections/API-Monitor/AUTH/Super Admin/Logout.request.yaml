@@ -1,4 +1,4 @@
 $kind: http-request
 url: "{{authUrl}}/logout"
 method: POST
-order: 1855
+order: 5000

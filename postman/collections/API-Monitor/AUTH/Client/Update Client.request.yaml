@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/clients/{{clientId}}"
+method: PATCH
+body:
+  type: json
+  content: "{\r
+
+    \  \"description\": \"Updated by client admin\",\r
+
+    \  \"isActive\": true\r
+
+    }"
+order: 4000

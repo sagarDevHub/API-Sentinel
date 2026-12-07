@@ -10,7 +10,8 @@ scripts:
 
       pm.test(\"Password is hidden\", () => {\r
 
-      \  pm.expect(pm.response.json().data).to.not.have.property(\"password\");\r
+      \ 
+      pm.expect(pm.response.json().data).to.not.have.property(\"password\");\r
 
       });"
     language: text/javascript

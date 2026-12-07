@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/clients/{{clientId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_130g}}"
+order: 3000
