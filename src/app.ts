@@ -5,8 +5,10 @@ import logger from './shared/config/logger.js';
 import errorHandler from './shared/middlewares/ErrorHandler.js';
 import ResponseFormatter from './shared/utils/ResponseFormatter.js';
 import './services/auth/docs/auth.docs.js';
+import './services/client/docs/client.docs.js';
 import { generateOpenApiSpec } from './shared/docs/openapi.js';
 import authRoutes from './services/auth/routes/auth.route.js';
+import clientRoutes from './services/client/routes/client.route.js';
 import cookieParser from 'cookie-parser';
 import swaggerUi from 'swagger-ui-express';
 
@@ -81,6 +83,8 @@ app.use(
 
 // Future domain routes will mount here:
 app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/clients', clientRoutes);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {

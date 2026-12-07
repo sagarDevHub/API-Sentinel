@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/clients/{{clientId}}/users"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"username\": \"acme_admin\",\r
+
+    \  \"email\": \"admin@acmepayments.io\",\r
+
+    \  \"password\": \"AcmeAdmin@2026\",\r
+
+    \  \"role\": \"client_admin\"\r
+
+    }"
+order: 5000

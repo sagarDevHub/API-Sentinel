@@ -1,0 +1,59 @@
+$kind: http-request
+url: "{{baseUrl}}/clients/{{clientId}}/keys"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"name\": \"Checkout Staging Key\",\r
+
+    \  \"description\": \"Ingests checkout API hits\",\r
+
+    \  \"environment\": \"production\",\r
+
+    \  \"permissions\": {\r
+
+    \    \"canIngest\": true,\r
+
+    \    \"canReadAnalytics\": false,\r
+
+    \    \"allowedServices\": [\"checkout-service\"]\r
+
+    \  },\r
+
+    \  \"security\": {\r
+
+    \    \"allowedIPs\": [\"0.0.0.0/0\"],\r
+
+    \    \"allowedOrigins\": [\"https://acmepayments.io\"],\r
+
+    \    \"rotationWarningDays\": 30\r
+
+    \  },\r
+
+    \  \"metadata\": {\r
+
+    \    \"purpose\": \"Production ingestion\",\r
+
+    \    \"tags\": [\"payments\", \"prod\"]\r
+
+    \  }\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "const res = pm.response.json();\r
+
+      if (res.data?.apiKey?.keyId) {\r
+
+      \  pm.environment.set(\"keyId\", res.data.apiKey.keyId);\r
+
+      }\r
+
+      if (res.data?.rawKey) {\r
+
+      \  pm.environment.set(\"rawKey\", res.data.rawKey);\r
+
+      }"
+    language: text/javascript
+order: 1000

@@ -14,3 +14,9 @@ values:
     value: ''
   - key: token
     value: ''
+  - key: clientId
+    value: ''
+  - key: keyId
+    value: ''
+  - key: rawKey
+    value: ''

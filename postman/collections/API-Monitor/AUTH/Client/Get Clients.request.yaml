@@ -1,0 +1,7 @@
+$kind: http-request
+url: "{{baseUrl}}/clients?limit=10&skip=0"
+method: GET
+queryParams:
+  limit: "10"
+  skip: "0"
+order: 2000
