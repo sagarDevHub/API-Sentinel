@@ -1,125 +1,223 @@
-import { EventEmitter } from 'events';
-import amqp, { type Channel, type ChannelModel } from 'amqplib';
+import amqp, { type Channel, type ChannelModel, type ConfirmChannel } from 'amqplib';
 import config from './index.js';
 import logger from './logger.js';
 
 export type RabbitMQStatus = 'closing' | 'connecting' | 'disconnected' | 'connected';
 
-class RabbitMQConnection extends EventEmitter {
+class RabbitMQConnection {
   private connection: ChannelModel | null = null;
   private channel: Channel | null = null;
-  private isConnecting = false;
+  private confirmChannel: ConfirmChannel | null = null;
+
+  private connectPromise: Promise<ChannelModel> | null = null;
+  private channelPromise: Promise<Channel> | null = null;
+  private confirmChannelPromise: Promise<ConfirmChannel> | null = null;
+
   private isClosing = false;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnectDelayMs = 1000;
 
-  constructor() {
-    super();
+  /**
+   * Asserts the main durable queue and its dead-letter queue (DLQ).
+   */
+  private async assertTopology(ch: Channel): Promise<void> {
+    const dlqName = `${config.rabbitmq.queue}.dlq`;
+    await ch.assertQueue(dlqName, { durable: true });
+    await ch.assertQueue(config.rabbitmq.queue, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': '',
+        'x-dead-letter-routing-key': dlqName,
+      },
+    });
   }
 
+  /**
+   * Opens (or reuses) the single shared TCP connection.
+   * Concurrent callers share the same in-flight connectPromise.
+   */
+  async getConnection(): Promise<ChannelModel> {
+    if (this.isClosing) {
+      throw new Error('RabbitMQ connection is closing');
+    }
+
+    if (this.connection) {
+      return this.connection;
+    }
+
+    if (this.connectPromise) {
+      return this.connectPromise;
+    }
+
+    this.connectPromise = (async () => {
+      try {
+        logger.info(`[RabbitMQ] Connecting (queue: ${config.rabbitmq.queue})`);
+        const conn = await amqp.connect(config.rabbitmq.url);
+
+        if (this.isClosing) {
+          await conn.close().catch(() => {});
+          throw new Error('RabbitMQ connection closed during startup');
+        }
+
+        conn.on('error', (err: Error) => {
+          logger.error('[RabbitMQ] Connection error', { message: err.message });
+          if (this.connection === conn) {
+            this.resetState();
+            this.scheduleReconnect();
+          }
+        });
+
+        conn.on('close', () => {
+          logger.warn('[RabbitMQ] Connection closed');
+          if (this.connection === conn) {
+            this.resetState();
+            if (!this.isClosing) {
+              this.scheduleReconnect();
+            }
+          }
+        });
+
+        this.connection = conn;
+        this.reconnectDelayMs = 1000;
+        logger.info('[RabbitMQ] Connection established');
+        return conn;
+      } catch (error) {
+        logger.error('[RabbitMQ] Failed to connect', { error });
+        if (!this.isClosing) {
+          this.scheduleReconnect();
+        }
+        throw error;
+      }
+    })().finally(() => {
+      this.connectPromise = null;
+    });
+    return this.connectPromise;
+  }
+
+  /**
+   * Standard channel for consumers (keeps compatibility with existing callers).
+   */
   async connect(): Promise<Channel> {
     if (this.channel && !this.isClosing) {
       return this.channel;
     }
 
-    if (this.isConnecting) {
-      return new Promise<Channel>((resolve, reject) => {
-        const onReady = (ch: Channel): void => {
-          cleanup();
-          resolve(ch);
-        };
-        const onFail = (err: unknown): void => {
-          cleanup();
-          reject(err);
-        };
-        const cleanup = (): void => {
-          this.off('ready', onReady);
-          this.off('error', onFail);
-        };
-        this.once('ready', onReady);
-        this.once('error', onFail);
-      });
+    if (this.channelPromise) {
+      return this.channelPromise;
     }
 
-    this.isConnecting = true;
-    this.isClosing = false;
+    this.channelPromise = (async () => {
+      const conn = await this.getConnection();
+      const ch = await conn.createChannel();
 
-    try {
-      logger.info(`Connecting to RabbitMQ (queue: ${config.rabbitmq.queue})`);
-      const conn: ChannelModel = await amqp.connect(config.rabbitmq.url);
-      const ch: Channel = await conn.createChannel();
+      if (this.isClosing) {
+        await ch.close().catch(() => {});
+        throw new Error('RabbitMQ closing while creating channel');
+      }
+      await this.assertTopology(ch);
 
-      const dlqName = `${config.rabbitmq.queue}.dlq`;
-      await ch.assertQueue(dlqName, { durable: true });
-      await ch.assertQueue(config.rabbitmq.queue, {
-        durable: true,
-        arguments: {
-          'x-dead-letter-exchange': '',
-          'x-dead-letter-routing-key': dlqName,
-        },
-      });
-
-      conn.on('error', (err: Error) => {
-        logger.error('RabbitMQ connection error:', err);
-        this._resetState();
-        this._scheduleReconnect();
-      });
-
-      conn.on('close', () => {
-        logger.warn('RabbitMQ connection closed');
-        this._resetState();
-        if (!this.isClosing) {
-          this._scheduleReconnect();
+      ch.on('error', (err: Error) => {
+        logger.error('[RabbitMQ] Channel error', { message: err.message });
+        if (this.channel === ch) {
+          this.channel = null;
         }
       });
 
+      ch.on('close', () => {
+        logger.warn('[RabbitMQ] Channel closed');
+        if (this.channel === ch) {
+          this.channel = null;
+        }
+      });
+
+      this.channel = ch;
+      logger.info(`[RabbitMQ] Consumer channel ready (queue: ${config.rabbitmq.queue})`);
+      return ch;
+    })().finally(() => {
+      this.channelPromise = null;
+    });
+    return this.channelPromise;
+  }
+
+  /**
+   * Dedicated ConfirmChannel for reliable publishing (waits for broker ACK/NACK).
+   */
+  async getConfirmChannel(): Promise<ConfirmChannel> {
+    if (this.confirmChannel && !this.isClosing) {
+      return this.confirmChannel;
+    }
+
+    if (this.confirmChannelPromise) {
+      return this.confirmChannelPromise;
+    }
+
+    this.confirmChannelPromise = (async () => {
+      const conn = await this.getConnection();
+      const ch = await conn.createConfirmChannel();
+
+      if (this.isClosing) {
+        await ch.close().catch(() => {});
+        throw new Error('RabbitMQ closing while creating confirm channel');
+      }
+
+      await this.assertTopology(ch);
+
       ch.on('error', (err: Error) => {
-        logger.error('RabbitMQ channel error:', err);
-        this.channel = null;
+        logger.error('[RabbitMQ] Confirm channel error', {
+          message: err.message,
+          code: (err as { code?: unknown }).code,
+        });
+        if (this.confirmChannel === ch) {
+          this.confirmChannel = null;
+        }
       });
 
       ch.on('close', () => {
-        logger.warn('RabbitMQ channel closed');
-        this.channel = null;
+        logger.warn('[RabbitMQ] Confirm channel closed');
+        if (this.confirmChannel === ch) {
+          this.confirmChannel = null;
+        }
       });
 
-      this.connection = conn;
-      this.channel = ch;
-      this.reconnectDelayMs = 1000;
-      this.isConnecting = false;
+      this.confirmChannel = ch;
+      logger.info(`[RabbitMQ] Confirm channel ready (queue: ${config.rabbitmq.queue})`);
+      return ch;
+    })().finally(() => {
+      this.confirmChannelPromise = null;
+    });
+    return this.confirmChannelPromise;
+  }
 
-      logger.info(`RabbitMQ connected, Queue: ${config.rabbitmq.queue}`);
-      this.emit('ready', this.channel);
-      return this.channel;
+  async closeConfirmChannel(): Promise<void> {
+    const ch = this.confirmChannel;
+    this.confirmChannel = null;
+    if (!ch) return;
+
+    try {
+      await ch.close();
     } catch (error) {
-      this.isConnecting = false;
-      logger.error('Failed to connect to RabbitMQ:', error);
-      this.emit('error', error);
-      if (!this.isClosing) {
-        this._scheduleReconnect();
-      }
-      throw error;
+      logger.error('[RabbitMQ] Error closing confirm channel', { error });
     }
   }
 
-  private _resetState(): void {
+  private resetState(): void {
     this.connection = null;
     this.channel = null;
-    this.isConnecting = false;
+    this.confirmChannel = null;
   }
 
-  private _scheduleReconnect(): void {
+  private scheduleReconnect(): void {
     if (this.isClosing || this.reconnectTimer) {
       return;
     }
 
     const delay = this.reconnectDelayMs;
-    this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, 30000);
+    this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, 30_000);
 
     this.reconnectTimer = setTimeout(async () => {
       this.reconnectTimer = null;
       try {
-        await this.connect();
+        await this.getConnection();
       } catch {
         // Error already logged and next backoff scheduled in connect()
       }
@@ -132,8 +230,8 @@ class RabbitMQConnection extends EventEmitter {
 
   getStatus(): RabbitMQStatus {
     if (this.isClosing) return 'closing';
-    if (this.isConnecting) return 'connecting';
-    if (!this.connection || !this.channel) return 'disconnected';
+    if (this.connectPromise) return 'connecting';
+    if (!this.connection || (!this.channel && !this.confirmChannel)) return 'disconnected';
     return 'connected';
   }
 
@@ -144,19 +242,26 @@ class RabbitMQConnection extends EventEmitter {
       this.reconnectTimer = null;
     }
 
-    try {
-      if (this.channel) {
+    await this.closeConfirmChannel();
+
+    if (this.channel) {
+      try {
         await this.channel.close();
+      } catch (error) {
+        logger.error('[RabbitMQ] Error closing channel', { error });
       }
-      if (this.connection) {
-        await this.connection.close();
-      }
-      logger.info('RabbitMQ connection closed');
-    } catch (error) {
-      logger.error('Error closing RabbitMQ connection:', error);
-    } finally {
-      this._resetState();
+      this.channel = null;
     }
+
+    if (this.connection) {
+      try {
+        await this.connection.close();
+      } catch (error) {
+        logger.error('[RabbitMQ] Error closing connection', { error });
+      }
+      this.connection = null;
+    }
+    logger.info('[RabbitMQ] Connection closed');
   }
 }
 

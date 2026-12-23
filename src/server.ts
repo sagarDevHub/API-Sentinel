@@ -6,6 +6,7 @@ import mongodb from './shared/config/mongodb.js';
 import postgres from './shared/config/postgres.js';
 import rabbitmq from './shared/config/rabbitmq.js';
 import { connectRedis, disconnectRedis } from './shared/config/redis.js';
+import eventProducer from './shared/events/producer/event-producer.js';
 
 async function initializeConnections(): Promise<void> {
   try {
@@ -13,13 +14,21 @@ async function initializeConnections(): Promise<void> {
 
     await mongodb.connect();
     await postgres.testConnection();
-    await rabbitmq.connect();
+    await rabbitmq.getConfirmChannel();
     await connectRedis();
 
     logger.info('All connections established successfully');
   } catch (error) {
     logger.error('Failed to initialize connections', error);
     throw error;
+  }
+}
+
+async function closeStep(name: string, fn: () => Promise<unknown>): Promise<void> {
+  try {
+    await fn();
+  } catch (error) {
+    logger.error(`Error closing ${name}:`, error);
   }
 }
 
@@ -41,29 +50,36 @@ const startServer = async (): Promise<void> => {
       }
       isShuttingDown = true;
 
+      const exitCode = signal === 'SIGTERM' || signal === 'SIGINT' ? 0 : 1;
       logger.info(`${signal} received, shutting down gracefully...`);
 
       const forceExitTimer = setTimeout(() => {
         logger.error('Forced shutdown after timeout');
         process.exit(1);
-      }, 10000);
+      }, 10_000);
       forceExitTimer.unref();
 
-      server.close(async () => {
-        logger.info('HTTP server closed');
-
-        try {
-          await mongodb.disconnect();
-          await postgres.close();
-          await rabbitmq.close();
-          await disconnectRedis();
-          logger.info('All connections closed, exiting process');
-          process.exit(0);
-        } catch (error) {
-          logger.error('Error during shutdown:', error);
-          process.exit(1);
+      server.close(async closeErr => {
+        if (closeErr) {
+          logger.error('Error closing HTTP server:', closeErr);
+        } else {
+          logger.info('HTTP server closed');
         }
+
+        // Stop accepting new publishes before tearing down RabbitMQ
+        await closeStep('eventProducer', () => eventProducer.shutdown());
+        await closeStep('rabbitmq', () => rabbitmq.close());
+        await closeStep('redis', () => disconnectRedis());
+        await closeStep('postgres', () => postgres.close());
+        await closeStep('mongodb', () => mongodb.disconnect());
+
+        clearTimeout(forceExitTimer);
+        logger.info('All connections closed, exiting process');
+        process.exit(exitCode);
       });
+
+      // Immediately close idle keep-alive sockets so shutdown doesn't stall
+      server.closeIdleConnections();
     };
 
     process.on('SIGTERM', () => {

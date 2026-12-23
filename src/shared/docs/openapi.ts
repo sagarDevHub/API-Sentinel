@@ -17,6 +17,14 @@ registry.registerComponent('securitySchemes', 'bearerAuth', {
   description: 'Paste the JWT returned from /api/auth/login',
 });
 
+// Registers the "Authorize" button in Swagger UI for API Key ingestion testing
+registry.registerComponent('securitySchemes', 'apiKeyAuth', {
+  type: 'apiKey',
+  in: 'header',
+  name: 'x-api-key',
+  description: 'Tenant API key returned once from POST /api/clients/{clientId}/keys (apim_...)',
+});
+
 export const SuccessResponseSchema = registry.register(
   'SuccessResponse',
   z.object({

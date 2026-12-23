@@ -100,17 +100,19 @@ services:
       NODE_ENV: production
       PORT: 5000
       MONGO_URI: mongodb://mongo:27017/api_monitoring
+      MONGO_DB_NAME: ${MONGO_DB_NAME:-api_sentinel}
       PG_HOST: postgres
       PG_PORT: 5432
       PG_DATABASE: api_monitoring
       PG_USER: postgres
-      PG_PASSWORD: sagar
+      PG_PASSWORD: ${PG_PASSWORD:-sagar}
       RABBITMQ_URL: amqp://api_user:secure_password@rabbitmq:5672/api_monitoring
-      RABBITMQ_QUEUE: api_hits
+      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-api_hits}
+      REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRES_IN: 24h
-      RATE_LIMIT_WINDOW_MS: 60000
-      RATE_LIMIT_MAX_REQUESTS: 100
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-900000}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-1000}
     ports:
       - '5000:5000'
     volumes:
@@ -120,7 +122,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      mongo:
+        condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:

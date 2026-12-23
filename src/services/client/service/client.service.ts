@@ -5,9 +5,17 @@ import redis from '../../../shared/config/redis.js';
 import { APPLICATION_ROLES, isValidClientRole } from '../../../shared/constants/roles.js';
 import type { ApiKeyDocument, ApiKeyEnvironment } from '../../../shared/models/ApiKey.js';
 import type { ClientDocument, IClientSettings } from '../../../shared/models/Client.js';
-import type { UserRole } from '../../../shared/models/User.js';
+import {
+  getDefaultPermissionsForRole,
+  type IUserPermissions,
+  type UserRole,
+} from '../../../shared/models/User.js';
 import AppError from '../../../shared/utils/AppError.js';
-import type { AuthenticatedUser } from '../../../types/express.js';
+import type {
+  AuthenticatedUser,
+  ValidatedApiKeyContext,
+  ValidatedClientContext,
+} from '../../../types/express.js';
 import type { BaseApiKeyRepository } from '../repository/base-api-key.repository.js';
 import type {
   BaseClientRepository,
@@ -27,6 +35,7 @@ export interface ClientUserRepository {
     password: string;
     role: UserRole;
     clientId: Types.ObjectId;
+    permissions?: IUserPermissions;
   }): Promise<unknown>;
 }
 
@@ -319,6 +328,7 @@ export class ClientService {
         password,
         role,
         clientId: new Types.ObjectId(clientId),
+        permissions: getDefaultPermissionsForRole(role),
       });
 
       logger.info('Client user created', {
@@ -437,6 +447,113 @@ export class ClientService {
       logger.error('Error getting client API keys:', error);
       throw error;
     }
+  }
+
+  async getClientByApiKey(
+    rawApiKey: string
+  ): Promise<{ client: ValidatedClientContext; apiKey: ValidatedApiKeyContext } | null> {
+    const keyHash = crypto.createHash('sha256').update(rawApiKey).digest('hex');
+    const cacheKey = `apikey:${keyHash}`;
+
+    // 1. Check Redis cache first (fail open to MongoDB if Redis hiccups)
+    try {
+      const cached = await redis.get(cacheKey);
+
+      if (cached) {
+        const parsed = JSON.parse(cached) as {
+          client: ValidatedClientContext;
+          apiKey: ValidatedApiKeyContext;
+        };
+
+        if (parsed.apiKey.expiresAt && new Date(parsed.apiKey.expiresAt) <= new Date()) {
+          await redis.del(cacheKey).catch(() => {});
+          return null;
+        }
+
+        return parsed;
+      }
+    } catch (error) {
+      logger.warn('[ClientService] Redis cache read failed; falling back to MongoDB', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
+    // 2. Cache miss -> look up hashed key in MongoDB
+    const keyDoc = await this.apiKeyRepository.findByKeyValue(keyHash);
+    if (!keyDoc || !keyDoc.isActive) {
+      return null;
+    }
+
+    if (keyDoc.expiresAt && new Date(keyDoc.expiresAt) <= new Date()) {
+      return null;
+    }
+
+    const rawClient = keyDoc.clientId as unknown;
+    let clientDoc: Record<string, unknown> | null = null;
+    if (rawClient && typeof rawClient === 'object' && 'name' in rawClient) {
+      clientDoc = rawClient as Record<string, unknown>;
+    } else if (rawClient) {
+      clientDoc = (await this.clientRepository.findById(String(rawClient))) as unknown as Record<
+        string,
+        unknown
+      > | null;
+    }
+
+    if (!clientDoc || !clientDoc._id) {
+      return null;
+    }
+
+    const result = {
+      client: {
+        _id: String(clientDoc._id),
+        name: String(clientDoc.name ?? ''),
+        slug: String(clientDoc.slug ?? ''),
+        isActive: Boolean(clientDoc.isActive),
+      },
+      apiKey: {
+        _id: String(keyDoc._id),
+        keyId: keyDoc.keyId,
+        clientId: String(clientDoc._id),
+        environment: keyDoc.environment ?? 'production',
+        isActive: Boolean(keyDoc.isActive),
+        expiresAt: keyDoc.expiresAt ? new Date(keyDoc.expiresAt).toISOString() : null,
+        permissions: {
+          canIngest: Boolean(keyDoc.permissions?.canIngest),
+          canReadAnalytics: Boolean(keyDoc.permissions?.canReadAnalytics),
+          allowedServices: Array.isArray(keyDoc.permissions?.allowedServices)
+            ? keyDoc.permissions.allowedServices
+            : [],
+        },
+        security: {
+          allowedIPs: Array.isArray(keyDoc.security?.allowedIPs) ? keyDoc.security.allowedIPs : [],
+          allowedOrigins: Array.isArray(keyDoc.security?.allowedOrigins)
+            ? keyDoc.security.allowedOrigins
+            : [],
+        },
+      },
+    };
+
+    // 3. Cache active result as plain JSON (5-min TTL, capped by key expiry)
+    const defaultTtlSeconds = 300;
+    let ttlSeconds = defaultTtlSeconds;
+    if (result.apiKey.expiresAt) {
+      const secondsLeft = Math.floor(
+        (new Date(result.apiKey.expiresAt).getTime() - Date.now()) / 1000
+      );
+      ttlSeconds = Math.min(defaultTtlSeconds, secondsLeft);
+    }
+
+    if (ttlSeconds > 0 && result.client.isActive) {
+      try {
+        await redis.set(cacheKey, JSON.stringify(result), 'EX', ttlSeconds);
+      } catch (error) {
+        logger.warn('[ClientService] Redis cache write failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    return result;
   }
 
   async revokeApiKey(

@@ -30,6 +30,33 @@ export interface IUser {
 
 export type UserDocument = HydratedDocument<IUser>;
 
+export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, IUserPermissions> = {
+  super_admin: {
+    canCreateApiKeys: true,
+    canManageUsers: true,
+    canViewAnalytics: true,
+    canExportData: true,
+  },
+  client_admin: {
+    canCreateApiKeys: true,
+    canManageUsers: true,
+    canViewAnalytics: true,
+    canExportData: true,
+  },
+  client_viewer: {
+    canCreateApiKeys: false,
+    canManageUsers: false,
+    canViewAnalytics: true,
+    canExportData: false,
+  },
+};
+
+export function getDefaultPermissionsForRole(role?: UserRole): IUserPermissions {
+  const defaults =
+    (role && DEFAULT_ROLE_PERMISSIONS[role]) || DEFAULT_ROLE_PERMISSIONS.client_viewer;
+  return { ...defaults };
+}
+
 const BCRYPT_HASH_REGEX = /^\$2[abxy]\$\d{2}\$/;
 
 const userSchema = new mongoose.Schema<IUser>(

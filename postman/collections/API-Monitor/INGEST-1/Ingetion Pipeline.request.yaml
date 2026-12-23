@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{baseUrl}}/hit"
+method: POST
+headers:
+  Content-Type: application/json
+  x-api-key: "{{rawKey}}"
+  Origin: https://acmepayments.io
+body:
+  type: json
+  content: "{\r
+
+    \  \"serviceName\": \"checkout-service\",\r
+
+    \  \"endpoint\": \"/v1/charges\",\r
+
+    \  \"method\": \"get\",\r
+
+    \  \"statusCode\": 204,\r
+
+    \  \"latencyMs\": 0,\r
+
+    \  \"metadata\": {\r
+
+    \    \"region\": \"ap-south-1\"\r
+
+    \  }\r
+
+    }"
+order: 1000
