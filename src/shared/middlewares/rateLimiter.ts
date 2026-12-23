@@ -13,7 +13,7 @@ const rateLimiter =
   ({ keyPrefix, windowSeconds, maxRequests }: RateLimitOptions) =>
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const identifier = req.user?.userId || req.ip || 'unknown';
+      const identifier = req.client?._id || req.user?.userId || req.ip || 'unknown';
       const key = `rl:${keyPrefix}:${identifier}`;
 
       const current = await redis.incr(key);

@@ -5,7 +5,7 @@ values:
   - key: authUrl
     value: ''
   - key: accessToken
-    value: ''
+    secret: true
   - key: currentUserId
     value: ''
   - key: inviteId
@@ -13,10 +13,12 @@ values:
   - key: inviteToken
     value: ''
   - key: token
-    value: ''
+    secret: true
   - key: clientId
     value: ''
   - key: keyId
     value: ''
   - key: rawKey
+    value: ''
+  - key: ''
     value: ''
