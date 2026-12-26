@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS endpoint_metrics (
   avg_latency NUMERIC(10,3) DEFAULT 0.000,
   min_latency NUMERIC(10,3) DEFAULT 0.000,
   max_latency NUMERIC(10,3) DEFAULT 0.000,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMPZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPZ DEFAULT CURRENT_TIMESTAMP,
 
   UNIQUE(client_id, service_name, endpoint, method, time_bucket)
 );
@@ -20,6 +20,13 @@ CREATE INDEX IF NOT EXISTS idx_endpoint_metrics_client_id ON endpoint_metrics(cl
 CREATE INDEX IF NOT EXISTS idx_endpoint_metrics_service ON endpoint_metrics(client_id, service_name);
 CREATE INDEX IF NOT EXISTS idx_endpoint_metrics_time ON endpoint_metrics(time_bucket);
 CREATE INDEX IF NOT EXISTS idx_endpoint_metrics_endpoint ON endpoint_metrics(client_id, service_name, endpoint);
+
+CREATE TABLE IF NOT EXISTS processed_events (
+  event_id VARCHAR(64) PRIMARY KEY,
+  processed_at TIMESTAMPZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_processed_events_processed_at ON processed_events(processed_at);
 
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
@@ -30,4 +37,6 @@ END;
 $$ language 'plpgsql';
 
 DROP TRIGGER IF EXISTS update_endpoint_metrics_updated_at ON endpoint_metrics;
-CREATE TRIGGER update_endpoint_metrics_updated_at BEFORE UPDATE ON endpoint_metrics FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_endpoint_metrics_updated_at
+  BEFORE UPDATE ON endpoint_metrics
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

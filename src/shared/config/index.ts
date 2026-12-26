@@ -27,6 +27,13 @@ export interface AppConfig {
     retryAttempts: number;
     retryDelay: number;
   };
+  consumer: {
+    prefetch: number;
+    maxBrokerRetries: number;
+    retryQueueTtlMs: number;
+    dbRetryAttempts: number;
+    dbRetryDelayMs: number;
+  };
   jwt: {
     secret: string;
     expiresIn: string;
@@ -76,6 +83,15 @@ const config: AppConfig = {
     publisherConfirms: process.env.RABBITMQ_PUBLISHER_CONFIRMS === 'true',
     retryAttempts: parseInt(process.env.RABBITMQ_RETRY_ATTEMPTS || '3', 10),
     retryDelay: parseInt(process.env.RABBITMQ_RETRY_DELAY || '1000', 10),
+  },
+
+  // Processor Consumer
+  consumer: {
+    prefetch: parseInt(process.env.CONSUMER_PREFETCH || '10', 10),
+    maxBrokerRetries: parseInt(process.env.CONSUMER_MAX_BROKER_RETRIES || '3', 10),
+    retryQueueTtlMs: parseInt(process.env.CONSUMER_RETRY_QUEUE_TTL_MS || '15000', 10),
+    dbRetryAttempts: parseInt(process.env.CONSUMER_DB_RETRY_ATTEMPTS || '3', 10),
+    dbRetryDelayMs: parseInt(process.env.CONSUMER_DB_RETRY_DELAY_MS || '300', 10),
   },
 
   // JWT

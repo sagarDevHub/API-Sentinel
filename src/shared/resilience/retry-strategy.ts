@@ -1,11 +1,10 @@
 import { CirquitBreakerOpenError } from './circuit-breaker.js';
 
 /**
- * Standard transient OS / TCP error codes eligible for retry (O(1) lookup).
- * Note: ENOTFOUND is included for brief DNS blips during container restarts;
- * remove it if you want misconfigured hostnames to fail fast.
+ * Standard transient OS / TCP, PostgreSQL SQLSTATE, and MongoDB error codes eligible for retry.
  */
 const RETRYABLE_ERROR_CODES = new Set<string>([
+  // OS / TCP
   'ECONNRESET',
   'ECONNREFUSED',
   'ETIMEDOUT',
@@ -14,10 +13,40 @@ const RETRYABLE_ERROR_CODES = new Set<string>([
   'EPIPE',
   'EHOSTUNREACH',
   'ENETUNREACH',
+  // PostgreSQL transient SQLSTATE codes
+  '08000', // connection_exception
+  '08001', // sqlclient_unable_to_establish_sqlconnection
+  '08003', // connection_does_not_exist
+  '08006', // connection_failure
+  '40001', // serialization_failure
+  '40P01', // deadlock_detected
+  '53300', // too_many_connections
+  '53400', // configuration_limit_exceeded
+  '57P01', // admin_shutdown
+  '57P02', // crash_shutdown
+  '57P03', // cannot_connect_now
+  // MongoDB transient codes
+  '6', // HostUnreachable
+  '7', // HostNotFound
+  '89', // NetworkTimeout
+  '91', // ShutdownInProgress
+  '189', // PrimarySteppedDown
+  '10107', // NotWritablePrimary
+  '11600', // InterruptedAtShutdown
+  '11602', // InterruptedDueToReplStateChange
+  '13435', // NotPrimaryNoSecondaryOk
+  '13436', // NotPrimaryOrSecondary
+]);
+
+const RETRYABLE_ERROR_NAMES = new Set<string>([
+  'MongoNetworkError',
+  'MongoNetworkTimeoutError',
+  'MongoServerSelectionError',
+  'MongoPoolClearedError',
 ]);
 
 /**
- * Pre-lowercased message substrings covering transient RabbitMQ / amqplib failures.
+ * Pre-lowercased message substrings covering transient RabbitMQ, MongoDB, and PostgreSQL failures.
  */
 const RETRYABLE_MESSAGE_PATTERNS = [
   'channel closed',
@@ -33,7 +62,35 @@ const RETRYABLE_MESSAGE_PATTERNS = [
   'econnreset',
   'econnrefused',
   'etimedout',
+  'connection terminated unexpectedly',
+  'timeout exceeded when trying to connect',
+  'topology is closed',
+  'server selection timed out',
+  'client must be connected',
+  'deadlock detected',
+  'too many clients already',
 ] as const;
+
+export function formatErrorMessage(err: unknown): string {
+  if (err instanceof AggregateError) {
+    const subMessages = err.errors
+      .map(e => (e instanceof Error ? e.message || (e as NodeJS.ErrnoException).code : String(e)))
+      .filter(Boolean);
+
+    const code = (err as NodeJS.ErrnoException).code;
+    if (subMessages.length > 0) {
+      return code ? `${code}: ${subMessages.join('; ')}` : subMessages.join('; ');
+    }
+    return err.message || code || `AggregateError`;
+  }
+
+  if (err instanceof Error) {
+    const code = (err as NodeJS.ErrnoException).code;
+    return err.message || (code ? String(code) : err.name);
+  }
+
+  return String(err);
+}
 
 export function isRetryable(err: unknown, visited = new Set<object>()): boolean {
   if (!err) return false;
@@ -57,6 +114,26 @@ export function isRetryable(err: unknown, visited = new Set<object>()): boolean 
 
   const record = err as Record<string, unknown>;
 
+  if (typeof record.name === 'string' && RETRYABLE_ERROR_NAMES.has(record.name)) {
+    return true;
+  }
+
+  if (typeof record.hasErrorLabel === 'function') {
+    const hasLabel = record.hasErrorLabel as (label: string) => boolean;
+    if (hasLabel('TransientTransactionError') || hasLabel('RetryableWriteError')) {
+      return true;
+    }
+  }
+
+  if (Array.isArray(record.errorLabels)) {
+    if (
+      record.errorLabels.includes('TransientTransactionError') ||
+      record.errorLabels.includes('RetryableWriteError')
+    ) {
+      return true;
+    }
+  }
+
   if (typeof record.code === 'string' || typeof record.code === 'number') {
     const code = String(record.code).toUpperCase();
     if (RETRYABLE_ERROR_CODES.has(code)) {
@@ -67,6 +144,12 @@ export function isRetryable(err: unknown, visited = new Set<object>()): boolean 
   if (typeof record.message === 'string') {
     const msg = record.message.toLowerCase();
     if (RETRYABLE_MESSAGE_PATTERNS.some(pattern => msg.includes(pattern))) {
+      return true;
+    }
+  }
+
+  if (Array.isArray(record.errors)) {
+    if (record.errors.some(inner => isRetryable(inner, visited))) {
       return true;
     }
   }
