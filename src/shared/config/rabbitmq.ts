@@ -4,6 +4,12 @@ import logger from './logger.js';
 
 export type RabbitMQStatus = 'closing' | 'connecting' | 'disconnected' | 'connected';
 
+export interface RabbitMQQueueNames {
+  main: string;
+  retry: string;
+  dlq: string;
+}
+
 class RabbitMQConnection {
   private connection: ChannelModel | null = null;
   private channel: Channel | null = null;
@@ -17,17 +23,38 @@ class RabbitMQConnection {
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnectDelayMs = 1000;
 
+  getQueueNames(): RabbitMQQueueNames {
+    const main = config.rabbitmq.queue;
+    return {
+      main,
+      retry: `${main}.retry`,
+      dlq: `${main}.dlq`,
+    };
+  }
+
   /**
-   * Asserts the main durable queue and its dead-letter queue (DLQ).
+   * Asserts the main durable queue, durable retry queue (TTL -> back to main),
+   * and dead-letter queue (DLQ). Compatible with RabbitMQ and LavinMQ.
    */
   private async assertTopology(ch: Channel): Promise<void> {
-    const dlqName = `${config.rabbitmq.queue}.dlq`;
-    await ch.assertQueue(dlqName, { durable: true });
-    await ch.assertQueue(config.rabbitmq.queue, {
+    const { main, retry, dlq } = this.getQueueNames();
+
+    await ch.assertQueue(dlq, { durable: true });
+
+    await ch.assertQueue(retry, {
+      durable: true,
+      arguments: {
+        'x-message-ttl': config.consumer.retryQueueTtlMs,
+        'x-dead-letter-exchange': '',
+        'x-dead-letter-routing-key': main,
+      },
+    });
+
+    await ch.assertQueue(main, {
       durable: true,
       arguments: {
         'x-dead-letter-exchange': '',
-        'x-dead-letter-routing-key': dlqName,
+        'x-dead-letter-routing-key': dlq,
       },
     });
   }

@@ -118,7 +118,7 @@ export class CircuitBreaker {
   }
 
   private get remainingCooldownMs(): number {
-    if (this._state == CirquitState.OPEN) return 0;
+    if (this._state !== CirquitState.OPEN) return 0;
     return Math.max(0, this.cooldownMs - (Date.now() - this._lastFailureTime));
   }
 
@@ -152,10 +152,15 @@ export class CircuitBreaker {
         );
         return true;
       }
+
+      this.logger.warn(
+        `[CircuitBreaker:${this.name}] HALF_OPEN probe limit reached (${this._halfOpenAttempts}/${this.halfOpenMaxAttempts})`
+      );
+      return false;
     }
 
     this.logger.warn(
-      `[CircuitBreaker:${this.name}] HALF_OPEN probe limit reached (${this._halfOpenAttempts}/${this.halfOpenMaxAttempts})`
+      `[CircuitBreaker:${this.name}] Circuit is OPEN, rejecting request (${this.remainingCooldownMs}ms remaining)`
     );
     return false;
   }

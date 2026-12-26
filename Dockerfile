@@ -19,12 +19,14 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 
-RUN mkdir -p logs
+RUN mkdir -p logs && chown -R node:node /app
+
+USER node
 
 EXPOSE 5000
 
-CMD [ "node", "dist/server.js" ]
+CMD ["node", "dist/server.js"]

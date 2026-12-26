@@ -1,0 +1,9 @@
+node_modules
+dist
+logs
+.git
+.gitignore
+.env
+.env.*
+postman
+*.md

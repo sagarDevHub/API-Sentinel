@@ -3,9 +3,9 @@ services:
     image: postgres:15-alpine
     container_name: api-monitoring-postgres
     environment:
-      POSTGRES_DB: api_monitoring
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: sagar
+      POSTGRES_DB: ${PG_DATABASE:-api_monitoring}
+      POSTGRES_USER: ${PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-sagar}
       POSTGRES_INITDB_ARGS: '--encoding=utf-8'
     ports:
       - '5432:5432'
@@ -95,6 +95,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: api-monitor-app:latest
     container_name: api-monitoring-app
     environment:
       NODE_ENV: production
@@ -103,8 +104,8 @@ services:
       MONGO_DB_NAME: ${MONGO_DB_NAME:-api_sentinel}
       PG_HOST: postgres
       PG_PORT: 5432
-      PG_DATABASE: api_monitoring
-      PG_USER: postgres
+      PG_DATABASE: ${PG_DATABASE:-api_monitoring}
+      PG_USER: ${PG_USER:-postgres}
       PG_PASSWORD: ${PG_PASSWORD:-sagar}
       RABBITMQ_URL: amqp://api_user:secure_password@rabbitmq:5672/api_monitoring
       RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-api_hits}
@@ -141,6 +142,43 @@ services:
       timeout: 10s
       retries: 3
       start_period: 15s
+
+  consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: api-monitor-app:latest
+    container_name: api-monitoring-consumer
+    command: ['node', 'dist/services/processor/consumer.js']
+    stop_grace_period: 20s
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/api_monitoring
+      MONGO_DB_NAME: ${MONGO_DB_NAME:-api_sentinel}
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DATABASE: api_monitoring
+      PG_USER: postgres
+      PG_PASSWORD: ${PG_PASSWORD:-sagar}
+      RABBITMQ_URL: amqp://api_user:secure_password@rabbitmq:5672/api_monitoring
+      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-api_hits}
+      CONSUMER_PREFETCH: ${CONSUMER_PREFETCH:-10}
+      CONSUMER_MAX_BROKER_RETRIES: ${CONSUMER_MAX_BROKER_RETRIES:-3}
+      CONSUMER_RETRY_QUEUE_TTL_MS: ${CONSUMER_RETRY_QUEUE_TTL_MS:-15000}
+      CONSUMER_DB_RETRY_ATTEMPTS: ${CONSUMER_DB_RETRY_ATTEMPTS:-3}
+      CONSUMER_DB_RETRY_DELAY_MS: ${CONSUMER_DB_RETRY_DELAY_MS:-300}
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - api-monitoring-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:
