@@ -7,21 +7,7 @@ body:
 
     \  \"name\": \"Acme Payments\",\r
 
-    \  \"email\": \"ops@acmepayments.io\",\r
-
-    \  \"description\": \"Core payment gateway telemetry\",\r
-
-    \  \"website\": \"https://acmepayments.io\",\r
-
-    \  \"settings\": {\r
-
-    \    \"dataRetentionDays\": 30,\r
-
-    \    \"alertsEnabled\": true,\r
-
-    \    \"timeZone\": \"Asia/Kolkata\"\r
-
-    \  }\r
+    \  \"email\": \"ops@acme.dev\"\r
 
     }"
 scripts:

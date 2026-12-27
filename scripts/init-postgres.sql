@@ -4,14 +4,14 @@ CREATE TABLE IF NOT EXISTS endpoint_metrics (
   service_name VARCHAR(255) NOT NULL,
   endpoint VARCHAR(500) NOT NULL,
   method VARCHAR(10) NOT NULL,
-  time_bucket TIMESTAMP NOT NULL,
+  time_bucket TIMESTAMPTZ NOT NULL,
   total_hits INTEGER DEFAULT 0,
   error_hits INTEGER DEFAULT 0,
   avg_latency NUMERIC(10,3) DEFAULT 0.000,
   min_latency NUMERIC(10,3) DEFAULT 0.000,
   max_latency NUMERIC(10,3) DEFAULT 0.000,
-  created_at TIMESTAMPZ DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMPZ DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
 
   UNIQUE(client_id, service_name, endpoint, method, time_bucket)
 );
@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS idx_endpoint_metrics_endpoint ON endpoint_metrics(cli
 
 CREATE TABLE IF NOT EXISTS processed_events (
   event_id VARCHAR(64) PRIMARY KEY,
-  processed_at TIMESTAMPZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  processed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_processed_events_processed_at ON processed_events(processed_at);
@@ -34,7 +34,7 @@ BEGIN
   NEW.updated_at = CURRENT_TIMESTAMP;
   RETURN NEW;
 END;
-$$ language 'plpgsql';
+$$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS update_endpoint_metrics_updated_at ON endpoint_metrics;
 CREATE TRIGGER update_endpoint_metrics_updated_at

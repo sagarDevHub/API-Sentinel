@@ -7,9 +7,9 @@ body:
 
     \  \"token\": \"{{inviteToken}}\",\r
 
-    \  \"username\": \"cadmin1\",\r
+    \  \"username\": \"acme_admin\", \r
 
-    \  \"password\": \"123456789Aa@\"\r
+    \  \"password\": \"Password@123\"\r
 
     }\r\n"
 scripts:

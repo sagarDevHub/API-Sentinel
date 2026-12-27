@@ -9,7 +9,6 @@ import {
   TopEndpointRow,
 } from './base.repository.js';
 import { formatErrorMessage } from '../../../shared/resilience/retry-strategy.js';
-import { unknown } from 'zod';
 
 const MAX_LIMIT = 1000;
 const STATEMENT_TIMEOUT_MS = 30_000;
@@ -18,7 +17,7 @@ export interface PostgresPoolProvider {
   getPool(): Pool;
   query<T extends QueryResultRow = QueryResultRow>(
     text: string,
-    promise?: unknown[]
+    params?: unknown[]
   ): Promise<QueryResult<T>>;
 }
 
@@ -163,7 +162,7 @@ export class MetricsRepository implements IMetricsRepository {
     }
   }
 
-  async getMetrics(filter: MetricsFilter): Promise<EndpointMetricRow[]> {
+  async getMetrics(filter: MetricsFilter = {}): Promise<EndpointMetricRow[]> {
     try {
       const {
         clientId,
@@ -200,6 +199,7 @@ export class MetricsRepository implements IMetricsRepository {
         whereConditions.push(`client_id = $${paramIndex++}`);
         params.push(clientId);
       }
+
       if (serviceName) {
         whereConditions.push(`service_name = $${paramIndex++}`);
         params.push(serviceName);
@@ -225,7 +225,7 @@ export class MetricsRepository implements IMetricsRepository {
       }
 
       query += `
-      GROUP BY service_name, endpoint, method, time_bucket
+        GROUP BY service_name, endpoint, method, time_bucket
         ORDER BY time_bucket DESC
         LIMIT $${paramIndex++}
         OFFSET $${paramIndex}
@@ -255,8 +255,9 @@ export class MetricsRepository implements IMetricsRepository {
 
   async getTopEndpoints(
     clientId: string | null = null,
-    limit: 10,
-    startTime: Date | null = null
+    limit = 10,
+    startTime: Date | null = null,
+    endTime: Date | null = null
   ): Promise<TopEndpointRow[]> {
     try {
       const safeLimit = Math.min(Math.max(1, limit), MAX_LIMIT);
@@ -283,6 +284,11 @@ export class MetricsRepository implements IMetricsRepository {
       if (startTime) {
         whereConditions.push(`time_bucket >= $${paramIndex++}`);
         params.push(startTime);
+      }
+
+      if (endTime) {
+        whereConditions.push(`time_bucket <= $${paramIndex++}`);
+        params.push(endTime);
       }
 
       if (whereConditions.length > 0) {

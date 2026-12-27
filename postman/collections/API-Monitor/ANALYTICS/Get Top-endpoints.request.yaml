@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/analytics/top-endpoints?limit=5"
+method: GET
+queryParams:
+  limit: "5"
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 2000
