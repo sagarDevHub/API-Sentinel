@@ -39,7 +39,7 @@ export interface EndpointMetricsInput {
 }
 
 export interface MetricsFilter {
-  clientId?: string;
+  clientId?: string | null;
   serviceName?: string;
   endpoint?: string;
   startTime?: Date;
@@ -88,7 +88,8 @@ export interface IMetricsRepository {
   getTopEndpoints(
     clientId?: string | null,
     limit?: number,
-    startTime?: Date | null
+    startTime?: Date | null,
+    endTime?: Date | null
   ): Promise<TopEndpointRow[]>;
   getOverallStats(
     clientId?: string | null,

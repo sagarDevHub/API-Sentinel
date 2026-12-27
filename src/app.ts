@@ -6,9 +6,11 @@ import swaggerUi from 'swagger-ui-express';
 import './services/auth/docs/auth.docs.js';
 import './services/client/docs/client.docs.js';
 import './services/ingest/docs/ingest.docs.js';
+import './services/analytics/docs/analytics.doc.js';
 import authRoutes from './services/auth/routes/auth.route.js';
 import clientRoutes from './services/client/routes/client.route.js';
 import ingestRoutes from './services/ingest/routes/ingest.route.js';
+import analyticsRoutes from './services/analytics/routes/analytics.route.js';
 import logger from './shared/config/logger.js';
 import rabbitmq from './shared/config/rabbitmq.js';
 import { generateOpenApiSpec } from './shared/docs/openapi.js';
@@ -123,6 +125,7 @@ app.use(
 app.use('/api/auth', authRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/hit', ingestRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {

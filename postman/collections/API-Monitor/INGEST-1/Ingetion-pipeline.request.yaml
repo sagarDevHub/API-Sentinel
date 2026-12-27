@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/hit"
+method: POST
+headers:
+  Content-Type: application/json
+  x-api-key: "{{rawKey}}"
+  Origin: https://acmepayments.io
+body:
+  type: json
+  content: '{ "serviceName": "checkout-service", "endpoint": "/v1/orders", "method": "POST", "statusCode": 502, "latencyMs": 300 }'
+order: 1000

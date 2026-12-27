@@ -3,7 +3,15 @@ url: "{{baseUrl}}/auth/onboard-super-admin"
 method: POST
 body:
   type: json
-  content: '{"username":"superadmin","email":"admin@test.com","password":"123456789Aa@"}'
+  content: "{\r
+
+    \  \"username\": \"superadmin\",\r
+
+    \  \"email\": \"admin@apimonitor.dev\",\r
+
+    \  \"password\": \"Password@123\"\r
+
+    }"
 scripts:
   - type: afterResponse
     code: |-
