@@ -3,12 +3,13 @@ import config from './index.js';
 import logger from './logger.js';
 
 const redisUrl = config.redis?.url || process.env.REDIS_URL || 'redis://localhost:6379';
-
+const useTls = redisUrl.startsWith('rediss//');
 const redis = new Redis(redisUrl, {
   lazyConnect: true,
   enableOfflineQueue: false,
   maxRetriesPerRequest: 3,
-  connectTimeout: 5000,
+  connectTimeout: 10000,
+  ...(useTls ? { tls: {} } : {}),
   retryStrategy: (times: number) => Math.min(times * 200, 3000),
 });
 

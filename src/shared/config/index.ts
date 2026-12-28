@@ -7,6 +7,9 @@ const isProduction = process.env.NODE_ENV === 'production';
 export interface AppConfig {
   node_env: string;
   port: number;
+  cors: {
+    allowedOrigins: string[];
+  };
   mongo: {
     uri: string;
     dbName: string;
@@ -28,6 +31,7 @@ export interface AppConfig {
     retryDelay: number;
   };
   consumer: {
+    embedInApi: boolean;
     prefetch: number;
     maxBrokerRetries: number;
     retryQueueTtlMs: number;
@@ -50,6 +54,7 @@ export interface AppConfig {
   cookie: {
     httpOnly: boolean;
     secure: boolean;
+    sameSite: 'lax' | 'strict' | 'none';
     expiresIn: number;
   };
 }
@@ -58,6 +63,14 @@ const config: AppConfig = {
   // Server
   node_env: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT || '5000', 10),
+
+  // CORS (comma-separated origins in prod, e.g. "https://app.vercel.app,http://localhost:5173")
+  cors: {
+    allowedOrigins: (process.env.CORS_ORIGINS || '')
+      .split(',')
+      .map(origin => origin.trim())
+      .filter(Boolean),
+  },
 
   // MongoDB
   mongo: {
@@ -87,6 +100,7 @@ const config: AppConfig = {
 
   // Processor Consumer
   consumer: {
+    embedInApi: process.env.EMBED_CONSUMER === 'true',
     prefetch: parseInt(process.env.CONSUMER_PREFETCH || '10', 10),
     maxBrokerRetries: parseInt(process.env.CONSUMER_MAX_BROKER_RETRIES || '3', 10),
     retryQueueTtlMs: parseInt(process.env.CONSUMER_RETRY_QUEUE_TTL_MS || '15000', 10),
@@ -117,8 +131,13 @@ const config: AppConfig = {
   cookie: {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
+    sameSite: isProduction ? 'none' : 'lax',
     expiresIn: 24 * 60 * 60 * 1000,
   },
 };
+
+if (isProduction && !config.jwt.secret) {
+  throw new Error('JWT_SECRET environment variable is required in production');
+}
 
 export default config;

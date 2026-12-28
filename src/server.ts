@@ -7,6 +7,8 @@ import postgres from './shared/config/postgres.js';
 import rabbitmq from './shared/config/rabbitmq.js';
 import { connectRedis, disconnectRedis } from './shared/config/redis.js';
 import eventProducer from './shared/events/producer/event-producer.js';
+import { EventConsumer } from './services/processor/consumer/event-consumer.js';
+import { createProcessorConsumer } from './services/processor/create-consumer.js';
 
 async function initializeConnections(): Promise<void> {
   try {
@@ -35,6 +37,13 @@ async function closeStep(name: string, fn: () => Promise<unknown>): Promise<void
 const startServer = async (): Promise<void> => {
   try {
     await initializeConnections();
+
+    let embeddedConsumer: EventConsumer | null = null;
+    if (config.consumer.embedInApi) {
+      logger.info('EMBED_CONSUMER=true — starting embedded processor consumer...');
+      embeddedConsumer = createProcessorConsumer();
+      await embeddedConsumer.start();
+    }
 
     const server: Server = app.listen(config.port, () => {
       logger.info(`Server started on port: (${config.port})`);
@@ -68,6 +77,9 @@ const startServer = async (): Promise<void> => {
 
         // Stop accepting new publishes before tearing down RabbitMQ
         await closeStep('eventProducer', () => eventProducer.shutdown());
+        if (embeddedConsumer) {
+          await closeStep('embeddedConsumer', () => embeddedConsumer.stop());
+        }
         await closeStep('rabbitmq', () => rabbitmq.close());
         await closeStep('redis', () => disconnectRedis());
         await closeStep('postgres', () => postgres.close());
