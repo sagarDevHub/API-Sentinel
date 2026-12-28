@@ -17,6 +17,7 @@ import { generateOpenApiSpec } from './shared/docs/openapi.js';
 import eventProducer from './shared/events/producer/event-producer.js';
 import errorHandler from './shared/middlewares/ErrorHandler.js';
 import ResponseFormatter from './shared/utils/ResponseFormatter.js';
+import config from './shared/config/index.js';
 
 const app: Express = express();
 
@@ -27,7 +28,7 @@ app.set('trust proxy', 1);
 app.use(helmet());
 app.use(
   cors({
-    origin: true,
+    origin: config.cors.allowedOrigins.length > 0 ? config.cors.allowedOrigins : true,
     credentials: true,
   })
 );
