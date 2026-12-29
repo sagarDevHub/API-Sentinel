@@ -11,7 +11,7 @@ services:
       - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./scripts/init-postgres.sql:/docker-entrypoint-initdb.d/init-postgres.sql
+      - ./backend/scripts/init-postgres.sql:/docker-entrypoint-initdb.d/init-postgres.sql
     networks:
       - api-monitoring-network
     restart: unless-stopped
@@ -93,7 +93,7 @@ services:
 
   api-app:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     image: api-monitor-app:latest
     container_name: api-monitoring-app
@@ -117,7 +117,7 @@ services:
     ports:
       - '5000:5000'
     volumes:
-      - ./logs:/app/logs
+      - ./backend/logs:/app/logs
     networks:
       - api-monitoring-network
     depends_on:
@@ -145,7 +145,7 @@ services:
 
   consumer:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     image: api-monitor-app:latest
     container_name: api-monitoring-consumer
@@ -168,7 +168,7 @@ services:
       CONSUMER_DB_RETRY_ATTEMPTS: ${CONSUMER_DB_RETRY_ATTEMPTS:-3}
       CONSUMER_DB_RETRY_DELAY_MS: ${CONSUMER_DB_RETRY_DELAY_MS:-300}
     volumes:
-      - ./logs:/app/logs
+      - ./backend/logs:/app/logs
     networks:
       - api-monitoring-network
     depends_on:
