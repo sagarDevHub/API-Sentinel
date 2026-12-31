@@ -123,7 +123,7 @@ export class AnalyticsService {
   ): Promise<TopEndpointDto[]> {
     try {
       const limit = options.limit ?? 10;
-      const { bucketStartTime, endTime } = resolveTimeRange(options.endTime, options.startTime);
+      const { bucketStartTime, endTime } = resolveTimeRange(options.startTime, options.endTime);
 
       const endpoints = await this.metricsRepository.getTopEndpoints(
         clientId,
