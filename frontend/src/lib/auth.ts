@@ -4,11 +4,16 @@ import {
   AcceptInvitePayload,
   AppRole,
   AuthUser,
+  ChangePasswordPayload,
   CreateInvitePayload,
   InviteItem,
+  IssuedResetLink,
   LoginPayload,
+  ManagedUserItem,
   OnboardSuperAdminPayload,
+  PasswordResetTokenItem,
   RegisterUserPayload,
+  ResetPasswordPayload,
 } from '@/types/api';
 import { ApiClientError, apiFetch } from './api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -112,6 +117,33 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // Add inside authApi object:
+  changePassword: (payload: ChangePasswordPayload) =>
+    apiFetch<{ signedOut: boolean }>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  resetPassword: (payload: ResetPasswordPayload) =>
+    apiFetch<{ reset: boolean }>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listManagedUsers: () => apiFetch<ManagedUserItem[]>('/api/auth/users'),
+
+  listResetLinks: () => apiFetch<PasswordResetTokenItem[]>('/api/auth/password-resets'),
+
+  createResetLink: (userId: string) =>
+    apiFetch<IssuedResetLink>(`/api/auth/users/${encodeURIComponent(userId)}/reset-link`, {
+      method: 'POST',
+    }),
+
+  revokeResetLink: (id: string) =>
+    apiFetch<unknown>(`/api/auth/password-resets/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
 };
 
 export function useCurrentUser() {
@@ -132,6 +164,63 @@ export function useLogout() {
       queryClient.removeQueries({
         predicate: query => query.queryKey[0] !== AUTH_QUERY_KEY[0],
       });
+    },
+  });
+}
+
+export function useChangePassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: authApi.changePassword,
+    onSuccess: () => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, null);
+      queryClient.removeQueries({
+        predicate: query => query.queryKey[0] !== AUTH_QUERY_KEY[0],
+      });
+    },
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: authApi.resetPassword,
+  });
+}
+
+export function useManagedUsers(enabled = true) {
+  return useQuery({
+    queryKey: ['auth', 'users'],
+    queryFn: authApi.listManagedUsers,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useResetLinks(enabled = true) {
+  return useQuery({
+    queryKey: ['auth', 'password-resets'],
+    queryFn: authApi.listResetLinks,
+    enabled,
+    staleTime: 15_000,
+  });
+}
+
+export function useCreateResetLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => authApi.createResetLink(userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['auth', 'password-resets'] });
+    },
+  });
+}
+
+export function useRevokeResetLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => authApi.revokeResetLink(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['auth', 'password-resets'] });
     },
   });
 }

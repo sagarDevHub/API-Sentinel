@@ -108,7 +108,13 @@ export default function LoginPage() {
             {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
             {submitting ? 'Signing in...' : 'Sign in'}
           </Button>
-          <div className="flex w-full items-center justify-between text-xs text-muted-foreground">
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-muted-foreground">
+            <Link
+              href="/reset-password"
+              className="underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Have a reset link?
+            </Link>
             <Link
               href="/accept-invite"
               className="underline-offset-4 hover:text-foreground hover:underline"

@@ -20,5 +20,14 @@ values:
     value: ''
   - key: rawKey
     value: ''
-  - key: ''
+  - key: targetUserId
     value: ''
+  - key: authToken
+    secret: true
+  - key: resetToken
+    value: ''
+  - key: resetId
+    value: ''
+  - key: userToken
+    secret: true
+color: 240

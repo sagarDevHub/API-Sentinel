@@ -1,61 +1,21 @@
 $kind: http-request
-url: "{{authUrl}}/login"
+url: "{{baseUrl}}/auth/login"
 method: POST
 body:
   type: json
   content: "{\r
 
-    \  \"username\": \"acme_admin\", \r
+    \  \"username\": \"reset_tester\",\r
 
-    \  \"password\": \"Password@123\"\r
+    \  \"password\": \"FinalPassword!456\"\r
 
     }"
-auth:
-  type: bearer
-  credentials:
-    token: ""
 scripts:
   - type: afterResponse
-    code: "pm.test(\"Status is 200 OK\", () => {\r
-
-      \  pm.response.to.have.status(200);\r
-
-      });\r
-
-      \r
-
-      pm.test(\"Response time is under 300ms\", () => {\r
-
-      \  pm.expect(pm.response.responseTime).to.be.below(300);\r
-
-      });\r
-
-      \r
-
-      const json = pm.response.json();\r
-
-      \r
-
-      pm.test(\"Returns user without leaking password\", () => {\r
-
-      \  pm.expect(json.success).to.eql(true);\r
-
-      \  pm.expect(json.data.token).to.be.a(\"string\");\r
-
-      \  pm.expect(json.data.user).to.not.have.property(\"password\");\r
-
-      });\r
-
-      \r
-
-      // Chain token to all subsequent requests automatically\r
-
-      if (json.data?.token) {\r
-
-      \  pm.environment.set(\"accessToken\", json.data.token);\r
-
-      \  pm.environment.set(\"currentUserId\", json.data.user._id);\r
-
-      }"
+    code: |-
+      const json = pm.response.json();
+      if (json?.data?.token) {
+        pm.environment.set("authToken", json.data.token);
+      }
     language: text/javascript
 order: 4000

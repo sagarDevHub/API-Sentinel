@@ -26,6 +26,7 @@ export interface IUser {
   permissions: IUserPermissions;
   createdAt?: Date;
   updatedAt?: Date;
+  tokenVersion: number;
 }
 
 export type UserDocument = HydratedDocument<IUser>;
@@ -147,6 +148,10 @@ const userSchema = new mongoose.Schema<IUser>(
         type: Boolean,
         default: false,
       },
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
   },
   {

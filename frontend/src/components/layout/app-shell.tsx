@@ -8,6 +8,7 @@ import {
   Building2,
   ChevronDown,
   Code2,
+  KeyRound,
   Loader2,
   LogOut,
   MailPlus,
@@ -208,6 +209,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <p className="text-sm font-medium">{user.username}</p>
                 <p className="truncate text-xs text-muted-foreground">{user.email}</p>
               </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => router.push('/settings/security')}
+                className="cursor-pointer"
+              >
+                <KeyRound className="mr-2 size-4" />
+                Security &amp; Password
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 disabled={logout.isPending}

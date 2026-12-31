@@ -5,11 +5,11 @@ body:
   type: json
   content: "{\r
 
-    \  \"username\": \"superadmin\",\r
+    \  \"username\": \"superadmin1\",\r
 
-    \  \"email\": \"admin@apimonitor.dev\",\r
+    \  \"email\": \"sagar@apimonitor.dev\",\r
 
-    \  \"password\": \"Password@123\"\r
+    \  \"password\": \"Sagar@123\"\r
 
     }"
 scripts:

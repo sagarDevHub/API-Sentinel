@@ -5,11 +5,15 @@ body:
   type: json
   content: "{\r
 
-    \  \"name\": \"Acme Payments\",\r
+    \  \"name\": \"Local Test Tenant\",\r
 
-    \  \"email\": \"ops@acme.dev\"\r
+    \  \"email\": \"ops@local.test\"\r
 
     }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{authToken}}"
 scripts:
   - type: afterResponse
     code: "const res = pm.response.json();\r

@@ -6,10 +6,12 @@ import {
 } from '../../../shared/docs/openapi.js';
 import {
   acceptInviteSchema,
+  changePasswordSchema,
   createInviteSchema,
   loginSchema,
   onboardSuperAdminSchema,
   registrationSchema,
+  resetPasswordSchema,
 } from '../validation/auth.schema.js';
 
 const OnboardSuperAdminBody = registry.register(
@@ -20,6 +22,8 @@ const RegisterBody = registry.register('RegisterRequest', registrationSchema);
 const LoginBody = registry.register('LoginRequest', loginSchema);
 const CreateInviteBody = registry.register('CreateInviteRequest', createInviteSchema);
 const AcceptInviteBody = registry.register('AcceptInviteRequest', acceptInviteSchema);
+const ChangePasswordBody = registry.register('ChangePasswordRequest', changePasswordSchema);
+const ResetPasswordBody = registry.register('ResetPasswordRequest', resetPasswordSchema);
 
 const jsonSuccess = (description: string) => ({
   description,
@@ -180,5 +184,107 @@ registry.registerPath({
     400: jsonError('Invite token invalid, expired, or already claimed'),
     409: jsonError('Username or email already exists'),
     429: jsonError('Too many requests'),
+  },
+});
+
+// 10. Change Password
+registry.registerPath({
+  method: 'post',
+  path: '/api/auth/change-password',
+  tags: ['Auth'],
+  summary: 'Change current user password and invalidate existing sessions',
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: { content: { 'application/json': { schema: ChangePasswordBody } } },
+  },
+  responses: {
+    200: jsonSuccess('Password changed, auth cookie cleared, and active JWT revoked'),
+    400: jsonError('Validation error or incorrect current password'),
+    401: jsonError('Authentication required'),
+    429: jsonError('Too many requests'),
+  },
+});
+
+// 11. Reset Password (Public token consumption)
+registry.registerPath({
+  method: 'post',
+  path: '/api/auth/reset-password',
+  tags: ['Password Resets'],
+  summary: 'Reset password using a single-use admin-issued token',
+  request: {
+    body: { content: { 'application/json': { schema: ResetPasswordBody } } },
+  },
+  responses: {
+    200: jsonSuccess('Password reset and previous sessions invalidated'),
+    400: jsonError('Invalid, expired, or already used reset token'),
+    403: jsonError('Account unavailable for password reset'),
+    429: jsonError('Too many requests'),
+  },
+});
+
+// 12. List Managed Users
+registry.registerPath({
+  method: 'get',
+  path: '/api/auth/users',
+  tags: ['Password Resets'],
+  summary: 'List users within caller tenant scope',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: jsonSuccess('Users fetched successfully'),
+    401: jsonError('Authentication required'),
+    403: jsonError('Requires super_admin or client_admin role'),
+  },
+});
+
+// 13. Issue Password Reset Link
+registry.registerPath({
+  method: 'post',
+  path: '/api/auth/users/{userId}/reset-link',
+  tags: ['Password Resets'],
+  summary: 'Generate a single-use 30m password reset link',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ userId: z.string().min(24).max(24) }),
+  },
+  responses: {
+    201: jsonSuccess('Reset link generated (raw token returned once)'),
+    400: jsonError('Invalid user ID format'),
+    401: jsonError('Authentication required'),
+    403: jsonError('Insufficient permissions or cross-tenant target'),
+    404: jsonError('User not found'),
+  },
+});
+
+// 14. List Password Reset Links
+registry.registerPath({
+  method: 'get',
+  path: '/api/auth/password-resets',
+  tags: ['Password Resets'],
+  summary: 'List latest 50 password reset tokens within tenant scope',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: jsonSuccess('Reset links fetched successfully'),
+    401: jsonError('Authentication required'),
+    403: jsonError('Requires super_admin or client_admin role'),
+  },
+});
+
+// 15. Revoke Password Reset Link
+registry.registerPath({
+  method: 'delete',
+  path: '/api/auth/password-resets/{id}',
+  tags: ['Password Resets'],
+  summary: 'Revoke a pending password reset link',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: z.object({ id: z.string().min(24).max(24) }),
+  },
+  responses: {
+    200: jsonSuccess('Reset link revoked successfully'),
+    400: jsonError('Invalid reset token ID format'),
+    401: jsonError('Authentication required'),
+    403: jsonError('Insufficient permissions'),
+    404: jsonError('Reset link not found'),
+    409: jsonError('Reset link has already been used'),
   },
 });

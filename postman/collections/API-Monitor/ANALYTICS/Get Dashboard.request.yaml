@@ -1,7 +1,4 @@
 $kind: http-request
-url: "{{baseUrl}}/analytics/dashboard?topLimit=5&seriesLimit=24"
+url: "{{baseUrl}}/analytics/dashboard"
 method: GET
-queryParams:
-  topLimit: "5"
-  seriesLimit: "24"
 order: 4000
