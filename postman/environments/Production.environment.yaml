@@ -1,0 +1,21 @@
+name: Production
+values:
+  - key: baseUrl
+    value: ''
+  - key: accessToken
+    value: ''
+  - key: currentUserId
+    value: ''
+  - key: clientId
+    value: ''
+  - key: keyId
+    value: ''
+  - key: rawKey
+    value: ''
+  - key: inviteId
+    value: ''
+  - key: inviteToken
+    value: ''
+  - key: token
+    value: ''
+color: 180

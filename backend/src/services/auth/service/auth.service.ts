@@ -76,6 +76,7 @@ export class AuthService {
       email: user.email,
       role: user.role,
       clientId: user.clientId ? user.clientId.toString() : null,
+      tokenVersion: typeof user.tokenVersion === 'number' ? user.tokenVersion : 0,
     };
 
     const signOptions: SignOptions = {

@@ -4,21 +4,30 @@ import requestLogger from '../../../shared/middlewares/requestLogger.js';
 import validate from '../../../shared/middlewares/validate.js';
 import {
   acceptInviteSchema,
+  changePasswordSchema,
   createInviteSchema,
   loginSchema,
   onboardSuperAdminSchema,
   registrationSchema,
+  resetPasswordSchema,
 } from '../validation/auth.schema.js';
 import authenticate from '../../../shared/middlewares/authenticate.js';
 import authorize from '../../../shared/middlewares/authorize.js';
 import { APPLICATION_ROLES } from '../../../shared/constants/roles.js';
 import rateLimiter from '../../../shared/middlewares/rateLimiter.js';
+import PasswordController from '../controller/password.controller.js';
 
 const router: Router = express.Router();
-const { authController } = dependencies.controller;
+const { authController, passwordController } = dependencies.controller;
 
 const authRateLimit = rateLimiter({
   keyPrefix: 'auth',
+  windowSeconds: 15 * 60,
+  maxRequests: 10,
+});
+
+const passwordRateLimit = rateLimiter({
+  keyPrefix: 'pwd',
   windowSeconds: 15 * 60,
   maxRequests: 10,
 });
@@ -50,12 +59,52 @@ router.get('/profile', requestLogger, authenticate, (req, res, next) =>
 router.post('/logout', requestLogger, (req, res, next) => authController.logout(req, res, next));
 
 router.post(
-  '/invites',
+  '/change-password',
+  requestLogger,
+  authenticate,
+  passwordRateLimit,
+  validate(changePasswordSchema),
+  (req, res, next) => passwordController.changePassword(req, res, next)
+);
+
+router.post(
+  '/reset-password',
+  requestLogger,
+  passwordRateLimit,
+  validate(resetPasswordSchema),
+  (req, res, next) => passwordController.resetPassword(req, res, next)
+);
+
+router.get(
+  '/users',
   requestLogger,
   authenticate,
   authorize([APPLICATION_ROLES.SUPER_ADMIN, APPLICATION_ROLES.CLIENT_ADMIN]),
-  validate(createInviteSchema),
-  (req, res, next) => authController.createInvite(req, res, next)
+  (req, res, next) => passwordController.listManagedUsers(req, res, next)
+);
+
+router.post(
+  '/users/:userId/reset-link',
+  requestLogger,
+  authenticate,
+  authorize([APPLICATION_ROLES.SUPER_ADMIN, APPLICATION_ROLES.CLIENT_ADMIN]),
+  (req, res, next) => passwordController.createResetLink(req, res, next)
+);
+
+router.get(
+  '/password-resets',
+  requestLogger,
+  authenticate,
+  authorize([APPLICATION_ROLES.SUPER_ADMIN, APPLICATION_ROLES.CLIENT_ADMIN]),
+  (req, res, next) => passwordController.listResetLinks(req, res, next)
+);
+
+router.delete(
+  '/password-resets/:id',
+  requestLogger,
+  authenticate,
+  authorize([APPLICATION_ROLES.SUPER_ADMIN, APPLICATION_ROLES.CLIENT_ADMIN]),
+  (req, res, next) => passwordController.revokeResetLink(req, res, next)
 );
 
 router.get(

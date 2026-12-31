@@ -1,0 +1,18 @@
+$kind: http-request
+name: Client User Onboarding
+url: "{{baseUrl}}/clients/6b36b46562b29b67433e1cf7/users"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"username\": \"reset_tester\",\r
+
+    \  \"email\": \"reset.tester@local.test\",\r
+
+    \  \"password\": \"TempPassword!123\",\r
+
+    \  \"role\": \"client_viewer\"\r
+
+    }"
+order: 3373

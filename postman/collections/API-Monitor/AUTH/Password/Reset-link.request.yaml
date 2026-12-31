@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/users/{{targetUserId}}/reset-link"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{authToken}}"
+order: 1000

@@ -221,3 +221,48 @@ export interface DashboardSnapshot {
   partial?: boolean;
   failedSections?: string[];
 }
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface ManagedUserItem {
+  id: string;
+  username: string;
+  email: string;
+  role: AppRole;
+  clientId: string | null;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface IssuedResetLink {
+  id: string;
+  userId: string;
+  username: string;
+  email: string;
+  token: string;
+  resetUrl: string | null;
+  expiresAt: string;
+}
+
+export interface PasswordResetTokenItem {
+  id: string;
+  userId: string;
+  username: string;
+  email: string;
+  clientId: string | null;
+  status: 'pending' | 'used' | 'revoked' | 'expired';
+  expiresAt: string;
+  usedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}

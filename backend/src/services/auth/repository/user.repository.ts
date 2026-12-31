@@ -32,7 +32,7 @@ export class UserRepository extends BaseRepository<IUser> {
 
   async findById(id: string): Promise<UserDocument | null> {
     try {
-      if (!isValidObjectId) return null;
+      if (!isValidObjectId(id)) return null;
 
       return await this.model.findById(id);
     } catch (error) {

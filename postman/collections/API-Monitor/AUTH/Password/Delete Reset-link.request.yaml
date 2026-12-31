@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/password-resets/{{resetId}}"
+method: DELETE
+order: 2000

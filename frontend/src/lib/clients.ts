@@ -190,6 +190,19 @@ function normalizeInvite(raw: unknown): InviteItem | null {
   if (!email) return null;
 
   const idVal = candidate._id ?? candidate.id;
+  const expiresAt = typeof candidate.expiresAt === 'string' ? candidate.expiresAt : undefined;
+  const acceptedAt = typeof candidate.acceptedAt === 'string' ? candidate.acceptedAt : null;
+  const revokedAt = typeof candidate.revokedAt === 'string' ? candidate.revokedAt : null;
+  const rawStatus = typeof candidate.status === 'string' ? candidate.status : undefined;
+  const isExpired = Boolean(expiresAt) && new Date(expiresAt as string).getTime() <= Date.now();
+  const status = acceptedAt
+    ? 'accepted'
+    : revokedAt
+      ? 'revoked'
+      : rawStatus === 'pending' && isExpired
+        ? 'expired'
+        : rawStatus || (isExpired ? 'expired' : 'pending');
+
   return {
     _id: idVal !== undefined && idVal !== null ? String(idVal) : undefined,
     id: idVal !== undefined && idVal !== null ? String(idVal) : undefined,
@@ -201,10 +214,10 @@ function normalizeInvite(raw: unknown): InviteItem | null {
         : null,
     token: typeof candidate.token === 'string' ? candidate.token : undefined,
     inviteUrl: typeof candidate.inviteUrl === 'string' ? candidate.inviteUrl : undefined,
-    status: typeof candidate.status === 'string' ? candidate.status : undefined,
-    expiresAt: typeof candidate.expiresAt === 'string' ? candidate.expiresAt : undefined,
-    acceptedAt: typeof candidate.acceptedAt === 'string' ? candidate.acceptedAt : null,
-    revokedAt: typeof candidate.revokedAt === 'string' ? candidate.revokedAt : null,
+    status,
+    expiresAt,
+    acceptedAt,
+    revokedAt,
     createdAt: typeof candidate.createdAt === 'string' ? candidate.createdAt : undefined,
   };
 }
@@ -301,9 +314,11 @@ export const clientsApi = {
     const token =
       typeof rec.token === 'string'
         ? rec.token
-        : typeof rec.rawToken === 'string'
-          ? rec.rawToken
-          : (invite?.token ?? null);
+        : typeof rec.inviteToken === 'string'
+          ? rec.inviteToken
+          : typeof rec.rawToken === 'string'
+            ? rec.rawToken
+            : (invite?.token ?? null);
     const inviteUrl =
       typeof rec.inviteUrl === 'string' ? rec.inviteUrl : (invite?.inviteUrl ?? null);
     return { invite, token, inviteUrl };

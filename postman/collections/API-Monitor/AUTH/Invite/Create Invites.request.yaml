@@ -3,7 +3,7 @@ url: "{{authUrl}}/invites"
 method: POST
 body:
   type: json
-  content: '{ "email": "owner@acme.dev", "role": "client_admin", "clientId": "{{clientId}}" }'
+  content: '{ "email": "owner1@acme.dev", "role": "client_admin", "clientId": "{{clientId}}" }'
 scripts:
   - type: afterResponse
     code: "const res = pm.response.json();\r
